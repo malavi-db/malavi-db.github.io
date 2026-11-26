@@ -1,6 +1,6 @@
 {
-  "generated": "2026-11-12T23:39:22Z",
-  "n_contributors": 6,
+  "generated": "2026-11-26T21:30:56Z",
+  "n_contributors": 7,
   "contributors": [
     {
       "name": "Jeffrey Bell",
@@ -49,6 +49,14 @@
       "records": 3,
       "submissions": 1,
       "since": "2026-10-27"
+    },
+    {
+      "name": "Ravinder Sehgal",
+      "institution": "San Francisco State University",
+      "lineages": 0,
+      "records": 2,
+      "submissions": 1,
+      "since": "2026-11-25"
     }
   ]
 }

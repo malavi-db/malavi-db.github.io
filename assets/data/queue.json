@@ -1,7 +1,19 @@
 {
-  "generated": "2026-11-15T18:51:55Z",
-  "n_submissions": 11,
+  "generated": "2026-11-26T21:30:56Z",
+  "n_submissions": 12,
   "items": [
+    {
+      "id": "MALAVI-SUB-2026-000018",
+      "submitted": "2026-11-25",
+      "status": "In the queue",
+      "pill": "p-queue",
+      "detail": "2 records · pre-publication",
+      "n_lineages": 0,
+      "n_records": 2,
+      "n_files": 1,
+      "n_warnings": 0,
+      "n_errors": 0
+    },
     {
       "id": "MALAVI-SUB-2026-000017",
       "submitted": "2026-11-10",
