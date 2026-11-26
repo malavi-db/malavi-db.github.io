@@ -1,12 +1,12 @@
 {
-  "generated": "2026-11-26T21:30:56Z",
+  "generated": "2026-11-26T21:30:59Z",
   "n_submissions": 12,
   "items": [
     {
       "id": "MALAVI-SUB-2026-000018",
       "submitted": "2026-11-25",
-      "status": "In the queue",
-      "pill": "p-queue",
+      "status": "Under review",
+      "pill": "p-check",
       "detail": "2 records · pre-publication",
       "n_lineages": 0,
       "n_records": 2,
