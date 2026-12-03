@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-26T21:30:59Z",
+  "generated": "2026-12-03T07:18:28Z",
   "n_submissions": 12,
   "items": [
     {
@@ -31,12 +31,12 @@
       "submitted": "2026-11-06",
       "status": "Under review",
       "pill": "p-check",
-      "detail": "6 new lineages · 6 records · pre-publication",
-      "n_lineages": 6,
-      "n_records": 6,
+      "detail": "1 record · pre-publication",
+      "n_lineages": 0,
+      "n_records": 1,
       "n_files": 1,
-      "n_warnings": 11,
-      "n_errors": 1
+      "n_warnings": 0,
+      "n_errors": 0
     },
     {
       "id": "MALAVI-SUB-2026-000015",

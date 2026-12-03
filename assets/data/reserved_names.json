@@ -1,20 +1,8 @@
 {
   "release": "2026-09-15",
-  "generated": "2026-11-29T20:31:50Z",
-  "n_names": 81,
+  "generated": "2026-12-03T07:18:28Z",
+  "n_names": 75,
   "names": [
-    {
-      "name": "ACRSCH03",
-      "claimed": "2026-11-06"
-    },
-    {
-      "name": "ACRSCH04",
-      "claimed": "2026-11-06"
-    },
-    {
-      "name": "ACRSCH05",
-      "claimed": "2026-11-06"
-    },
     {
       "name": "AGRLIV01",
       "claimed": "2026-10-22"
@@ -200,14 +188,6 @@
       "claimed": "2026-10-09"
     },
     {
-      "name": "PARUS95",
-      "claimed": "2026-11-06"
-    },
-    {
-      "name": "PARUS96",
-      "claimed": "2026-11-06"
-    },
-    {
       "name": "PENOBS02",
       "claimed": "2026-09-02"
     },
@@ -238,10 +218,6 @@
     {
       "name": "PICPIC03",
       "claimed": "2026-09-29"
-    },
-    {
-      "name": "PICPIC05",
-      "claimed": "2026-11-06"
     },
     {
       "name": "POOGRA01",

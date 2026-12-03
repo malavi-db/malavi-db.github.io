@@ -1,5 +1,5 @@
 {
-  "generated": "2026-11-26T21:30:56Z",
+  "generated": "2026-12-03T07:18:28Z",
   "n_contributors": 7,
   "contributors": [
     {
@@ -17,14 +17,6 @@
       "records": 0,
       "submissions": 1,
       "since": "2026-11-10"
-    },
-    {
-      "name": "Mohammad Aljehni",
-      "institution": "Latakia University",
-      "lineages": 6,
-      "records": 6,
-      "submissions": 1,
-      "since": "2026-11-06"
     },
     {
       "name": "Carolina Anjos",
@@ -57,6 +49,14 @@
       "records": 2,
       "submissions": 1,
       "since": "2026-11-25"
+    },
+    {
+      "name": "Mohammad Aljehni",
+      "institution": "Latakia University",
+      "lineages": 0,
+      "records": 1,
+      "submissions": 1,
+      "since": "2026-11-06"
     }
   ]
 }
