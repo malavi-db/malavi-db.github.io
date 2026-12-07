@@ -1,7 +1,7 @@
 {
   "release": "2026-09-15",
-  "generated": "2026-12-04T07:56:25Z",
-  "n_names": 75,
+  "generated": "2026-12-07T08:08:40Z",
+  "n_names": 76,
   "names": [
     {
       "name": "AGRLIV01",
@@ -178,6 +178,10 @@
     {
       "name": "MYRLOR01",
       "claimed": "2026-10-13"
+    },
+    {
+      "name": "NEW",
+      "claimed": "2026-12-06"
     },
     {
       "name": "ORIORI05",
