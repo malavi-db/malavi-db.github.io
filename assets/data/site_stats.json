@@ -1,6 +1,6 @@
 {
   "release": "2026-12-18",
-  "generated": "2026-12-18T13:12:34Z",
+  "generated": "2026-12-18T17:05:29Z",
   "malaviR_bundled": "2026-12-18",
   "alignment_length_bp": 478,
   "cytb_extended_reads": 45,
@@ -647,35 +647,35 @@
       "title": "Lineage History",
       "group": "release",
       "rows": 524,
-      "description": "What changed about a lineage and when: a sequence completed under the old name, a rename, a merge into another lineage, a removal, or a change of its species or genus, with the old and new sequence, the old and new species or genus, the accession whose use the change ended, and the reason, so an analysis made on an earlier release can be mapped onto this one."
+      "description": "This table records any changes that were made to a lineage between releases. For example, a lineage may have been merged into another lineage or removed, or its sequence or parasite genus may have changed. You can match names from older releases to this one to see what happened."
     },
     {
       "id": "genomic_resources",
       "title": "Genomic Resources",
       "group": "release",
       "rows": 254,
-      "description": "Genomes, transcriptomes and other large sequence records linked to a cyt b lineage: the kind of record, its accession and database, its length, the host it came from, and the study. A record is listed under a lineage when the cytochrome b barcode inside it is that lineage. Two records are listed otherwise, and their notes say how: a mitochondrial record whose barcode differs from its lineage at one position, and a nuclear genome with no cytochrome b sequence, listed under the lineage its authors give."
+      "description": "This table lists genomes, transcriptomes and other long sequences that are linked to a cyt b lineage, along with the host they came from and the study that published them. In most cases the cyt b barcode in the record is identical to the lineage. Whenever there is a disagreement between lineage and record, it is described in the notes column."
     },
     {
       "id": "removed_records",
       "title": "Removed Records",
       "group": "release",
       "rows": 649,
-      "description": "Lineages removed from MalAvi and every record that cited them: host records, vector records, alternative names, morphospecies links and genome records, one row each, with the values they had in the main tables (except the notes of a genome record, which are left blank) and the release in which the lineage was removed. The Lineage History has a removed row for each lineage listed here, with the reason."
+      "description": "This table contains the lineages that have been removed from MalAvi and all of the records that belonged to them, such as host and vector records. The reason each lineage was removed is given in the Lineage History table."
     },
     {
       "id": "lineage_names",
       "title": "Table of Lineage Names",
       "group": "release",
       "rows": 3263,
-      "description": "Other names under which a MalAvi lineage has been published or recorded, one row per name, with the reference: the names used in the original publications, and names the curators have kept on record, such as the former name of a lineage merged into another. The reference is blank where no single study used the name."
+      "description": "This table lists other names that have been used for MalAvi lineages. Some are names used in the original publications, and others are former names of lineages that were merged."
     },
     {
       "id": "taxonomy",
       "title": "Host taxonomy key",
       "group": "derived",
       "rows": 2314,
-      "description": "Every host species in MalAvi matched to the eBird/Clements name and to the tip label used in the clootl phylogeny, with the order and family that follow and how each name was matched. The two names are the same species, but a tree tip can keep an older genus placement, so the columns do not always agree."
+      "description": "This table matches the host species names in MalAvi to the names used by eBird/Clements and to the names in the clootl bird phylogeny. The eBird and phylogeny names sometimes differ because the phylogeny can use an older name for the same species."
     }
   ],
   "taxonomy_source": {
