@@ -1,7 +1,7 @@
 {
-  "release": "2026-09-15",
-  "generated": "2026-12-07T08:08:40Z",
-  "n_names": 76,
+  "release": "2026-12-18",
+  "generated": "2026-12-18T16:50:23Z",
+  "n_names": 64,
   "names": [
     {
       "name": "AGRLIV01",
@@ -32,10 +32,6 @@
       "claimed": "2026-10-22"
     },
     {
-      "name": "CARCRI03",
-      "claimed": "2026-09-02"
-    },
-    {
       "name": "CATMEX01",
       "claimed": "2026-10-22"
     },
@@ -48,39 +44,11 @@
       "claimed": "2026-10-22"
     },
     {
-      "name": "COCCOC03",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COCCOC04",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COCCOC05",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COCCOC06",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COCCOC07",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COCCOC08",
-      "claimed": "2026-09-23"
-    },
-    {
-      "name": "COLL5",
-      "claimed": "2026-10-07"
-    },
-    {
       "name": "CONLIN17",
       "claimed": "2026-10-13"
     },
     {
-      "name": "CYACAE12",
+      "name": "CYCAE01",
       "claimed": "2026-09-23"
     },
     {
@@ -122,14 +90,6 @@
     {
       "name": "ELAALB13",
       "claimed": "2026-10-22"
-    },
-    {
-      "name": "ENIFER01",
-      "claimed": "2026-10-27"
-    },
-    {
-      "name": "ENIFER02",
-      "claimed": "2026-10-27"
     },
     {
       "name": "EUCPEN02",
@@ -186,14 +146,6 @@
     {
       "name": "ORIORI05",
       "claimed": "2026-09-29"
-    },
-    {
-      "name": "PARMAJ22",
-      "claimed": "2026-10-09"
-    },
-    {
-      "name": "PENOBS02",
-      "claimed": "2026-09-02"
     },
     {
       "name": "PHRFRU15",
