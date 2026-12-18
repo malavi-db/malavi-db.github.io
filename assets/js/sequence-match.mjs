@@ -7,7 +7,7 @@
  *
  * HOW IT WORKS, AND WHY IT IS NOT THE SUBMIT PAGE'S CHECKER
  *   The submit page's checker (sequence-check.mjs) registers a query to the
- *   479 bp MalAvi reading frame and compares it column by column, WITHOUT
+ *   479-column MalAvi reading frame and compares it column by column, WITHOUT
  *   gaps. That is the right tool for its question -- "is this already a named
  *   lineage?" -- because MalAvi lineages are defined by substitutions inside
  *   that frame, and it is exhaustive over the whole release.
@@ -73,6 +73,16 @@
  *   the curators asked on 2026-09-24 for the old app's name back, because
  *   "BLAST" is what users look for, so the page says in its first paragraph
  *   that it is not NCBI BLAST instead.
+ *
+ * THE BARCODE WINDOW
+ *   The index (sequence-check.mjs buildIndex, through barcode-window.mjs) holds
+ *   every reference in the 479-column frame with the columns outside the window
+ *   blanked. At window 1 (every payload through 2026-09-15) nothing is blanked.
+ *   At window 2 frame column 1 is a gap on every reference, so a query's base
+ *   there is a free end gap in the alignment and never a comparable column: the
+ *   counts, identity and differences are over the 478 bp barcode by
+ *   construction. The stacked view shows the window's columns only, numbered
+ *   1..width, and the CSV and footer state the window's width.
  * ============================================================================= */
 
 import {
@@ -547,13 +557,17 @@ export function selectHits(ranked, topN) {
  * where the window sits, and the slice keeps a margin either side.
  */
 export function sliceQuery(index, oriented, seeded, bestEntryIndex) {
-  const width = index.windowLength;
+  /* The slice is laid out in FRAME columns, because the leading pad below is
+     counted on the frame-wide stored sequence (at window 2 that pad includes
+     the blanked column 1). At window 1 the frame and the window are both 479,
+     so this is the width the slice has always used. */
+  const width = index.frameLength;
   if (oriented.length <= width + 2 * SLICE_MARGIN) return { slice: oriented, offset: 0 };
   const diagonal = seeded.diagonals.get(bestEntryIndex);
   if (diagonal === undefined) return { slice: oriented, offset: 0 };
   /* The diagonal is in the reference's UNGAPPED coordinates. A short lineage
-     is padded with leading gaps in the 479 bp window, so its first ungapped
-     base may sit at window column 100; the window then starts that many
+     is padded with leading gaps in the 479-column frame, so its first ungapped
+     base may sit at frame column 100; the frame then starts that many
      bases earlier in the query than the diagonal alone says. */
   const gapped = index.entries[bestEntryIndex].seq || "";
   const leadingPad = gapped.length - gapped.replace(/^-+/, "").length;
@@ -575,10 +589,271 @@ export function sliceQuery(index, oriented, seeded, bestEntryIndex) {
  * either way), and are counted so the page can say they were there.
  */
 export function normalizeQuery(raw) {
-  const cleaned = cleanSequence(raw);
+  // Set aside a label at the start of a line ("A31_62581_HaemF.ab1: TATTT...")
+  // before cleaning; otherwise the label's letters join the query (site to-do
+  // 2026-11-11: a pasted file name gave fake ambiguous matches and differences).
+  const { text, labels } = stripLineLabels(raw);
+  const cleaned = cleanSequence(text);
   const content = countContent(cleaned);
   const sequence = cleaned.replace(/-/g, "").replace(/U/g, "T");
-  return { sequence, content };
+  return { sequence, content, labels };
+}
+
+/**
+ * Does a word look like a label rather than bases?
+ *
+ * Evidence of a label: an underscore, a file extension (".ab1", ".seq"), or letters
+ * and digits mixed in one word ("GRW4", "SGS1", "A31"). A word of letters only, or
+ * of digits only, is never a label: blocks of bases ("ACGTACGTAC") and GenBank-style
+ * position numbers ("61") stay sequence, and a block with a stray non-nucleotide
+ * letter ("ACGTXCGTAC") is still read, its odd letter as N (round-3 review B4).
+ */
+function looksLikeLabel(word) {
+  if (word.includes("_")) return true;
+  // A file extension, unless the word is bases written with dots (alignment
+  // dot-notation): dots removed, all nucleotide codes means sequence (round-4 F3).
+  if (/\.[A-Za-z][A-Za-z0-9]{0,4}$/.test(word) &&
+      !/^[ACGTURYSWKMBDHVN-]+$/i.test(word.replace(/\./g, ""))) return true;
+  return /[A-Za-z]/.test(word) && /[0-9]/.test(word);
+}
+
+/* Characters that can stand in a run of pasted sequence: the IUPAC nucleotide
+   codes (U included), plus what cleanSequence drops anyway (white space, digits,
+   dots, asterisks) and the gap character. Used to decide whether the text to the
+   right of a multi-word label is sequence; nothing else is read with it. */
+const SEQUENCE_LIKE = /^[ACGTURYSWKMBDHVN\s0-9.*-]*$/i;
+
+/** Is this text sequence and nothing else, with at least one nucleotide code in it? */
+function isSequenceLike(text) {
+  return SEQUENCE_LIKE.test(text) && /[A-Za-z]/.test(text);
+}
+
+/* The longest leading word a BLAST-style line may carry ("Query", "Sbjct",
+   "Subject", "sample", "seq"). Sequence is commonly written in blocks of ten, so
+   a first word of ten letters or more is left alone even when it holds a letter
+   that is not a nucleotide code: it is more likely a block of bases with one
+   stray letter (round-3 review B4) than a label. */
+const BLAST_LABEL_MAX_LENGTH = 9;
+
+/**
+ * Read one pasted line and say what, if anything, at its start is a label.
+ *
+ * Returns one of:
+ *   { kind: "header" }   a FASTA header (starts with ">"): never touched here
+ *   { kind: "blank" }    nothing on the line
+ *   { kind: "label", label, key, rest }
+ *                        `label` is the text set aside (shown to the reader),
+ *                        `rest` is what remains to be read as sequence (may be
+ *                        empty), and `key` is what identifies the record the
+ *                        line belongs to when several labelled lines are pasted
+ *                        (see splitLabelledRecords). `key` equals `label` except
+ *                        on a BLAST-style line, where the coordinate changes
+ *                        from line to line and only the word is the key.
+ *   { kind: "lone", label, key }
+ *                        one label-like word alone on its line. Whether it is a
+ *                        label depends on whether another line holds the
+ *                        sequence, which the caller knows and this function
+ *                        does not.
+ *   { kind: "plain" }    no label: the line is read as it stands
+ *
+ * The rules, in the order they are tried. The first that applies wins; when
+ * none does the line is "plain", which is what happened before these rules
+ * existed.
+ *
+ *   1. A colon, with only sequence (or nothing) to its right: everything before
+ *      the LAST colon is the label, however many words it is ("sample 1: ACGT",
+ *      "A31.ab1: ACGT"). Round-4 review F4: only the first word used to be
+ *      looked at, so "sample" was read as bases.
+ *   2. A colon inside the first word: the word up to its last colon is the
+ *      label ("A31.ab1:TATTT..."), whatever follows. This is the rule as it
+ *      was, kept for the case rule 1 declines (a stray letter after the colon).
+ *   3. A BLAST-style line: a short word that cannot be bases (it holds a letter
+ *      that is not a nucleotide code), then a coordinate, then sequence, then
+ *      optionally a closing coordinate ("Query 1 ACGT... 60", "Sbjct 12 ACGT... 71",
+ *      "sample 1 ACGT..."). The word and its coordinate are the label; the
+ *      closing coordinate is a number, which cleanSequence drops anyway.
+ *      Round-4 review F4.
+ *   4. A first word that looks like a label (looksLikeLabel) with more text
+ *      after it ("A31_HaemF.ab1 TATTT...", "GRW4 TATTT...").
+ *   5. A label-like word alone on its line: "lone", for the caller to decide.
+ *
+ * Sequence written in blocks ("ACGTACGTAC GTACGTACGT"), lower case, and
+ * GenBank-style numbered lines ("61 tattt...") match none of these.
+ */
+function classifyLine(line) {
+  const trimmed = line.trim();
+  if (!trimmed) return { kind: "blank" };
+  if (trimmed.startsWith(">")) return { kind: "header" };
+
+  // Rule 1: everything before the last colon, when what follows is sequence.
+  const lastColon = line.lastIndexOf(":");
+  if (lastColon > 0) {
+    const left = line.slice(0, lastColon).trim();
+    const right = line.slice(lastColon + 1);
+    if (left && (right.trim() === "" || isSequenceLike(right))) {
+      return { kind: "label", label: left, key: left, rest: right };
+    }
+  }
+
+  const m = line.match(/^\s*(\S+)(\s+|$)([\s\S]*)$/);
+  if (!m) return { kind: "plain" };
+  const [, word, , rest] = m;
+
+  // Rule 2: a colon inside the first word (the rule as it was before rule 1).
+  const colon = word.lastIndexOf(":");
+  if (colon > 0) {
+    const label = word.slice(0, colon);
+    return { kind: "label", label, key: label, rest: word.slice(colon + 1) + " " + rest };
+  }
+
+  // Rule 3: word, coordinate, sequence, optional closing coordinate.
+  const blast = line.match(/^\s*([A-Za-z]+)\s+(\d+)\s+(\S[\s\S]*?)\s*$/);
+  if (
+    blast &&
+    blast[1].length <= BLAST_LABEL_MAX_LENGTH &&
+    // The word must hold a letter that is not a nucleotide code, so that a
+    // short block of bases in front of a number is never taken for a label.
+    /[^ACGTURYSWKMBDHVN]/i.test(blast[1]) &&
+    isSequenceLike(blast[3])
+  ) {
+    return {
+      kind: "label",
+      label: blast[1] + " " + blast[2],
+      key: blast[1],
+      rest: blast[3]
+    };
+  }
+
+  // Rules 4 and 5: a label-like first word, with or without text after it.
+  if (looksLikeLabel(word)) {
+    if (rest.trim() !== "") return { kind: "label", label: word, key: word, rest };
+    return { kind: "lone", label: word, key: word };
+  }
+  return { kind: "plain" };
+}
+
+/**
+ * Remove a label from the start of each non-header line.
+ *
+ * What counts as a label is decided line by line in classifyLine (five rules,
+ * listed there). The one thing decided here is the label-like word that stands
+ * alone on its line: it is set aside only when some other line holds sequence
+ * (a file name on the line above the bases), because a single pasted word with
+ * nothing else is all there is to read.
+ *
+ * Returns the text with the labels removed, and the labels removed, in order.
+ * The page lists the labels in its "In the paste:" note, so nothing is set
+ * aside without the reader being told.
+ */
+export function stripLineLabels(raw) {
+  if (raw == null) return { text: "", labels: [] };
+  const labels = [];
+  const source = String(raw).split(/\r?\n/);
+  // Lines that are not headers and not blank: a lone label is only set aside when at
+  // least one OTHER such line exists to hold the sequence.
+  const contentLines = source.filter((line) => line.trim() && !line.trim().startsWith(">"));
+  const lines = source.map((line) => {
+    const found = classifyLine(line);
+    if (found.kind === "label") {
+      labels.push(found.label);
+      return found.rest;
+    }
+    if (found.kind === "lone" && contentLines.length > 1) {
+      labels.push(found.label);
+      return "";
+    }
+    return line;                                       // header, blank or plain
+  });
+  return { text: lines.join("\n"), labels };
+}
+
+/**
+ * Split pasted text that has no FASTA headers into one record per label, when
+ * it holds two or more labelled sequences.
+ *
+ * Round-3 review B5: several lines of the form "label: sequence" without a ">"
+ * were read as ONE record, the sequences joined end to end, and the result was
+ * matched as if it were one read.
+ *
+ * How lines are grouped:
+ *   - a line that carries a label (classifyLine: "label", or "lone" when other
+ *     lines exist) belongs to the record of that label's `key`;
+ *   - lines with the SAME key are one record, in the order pasted. This is what
+ *     keeps a BLAST alignment whole: "Query 1 ... 60" and "Query 61 ... 120"
+ *     are two lines of one query, and an alignment pasted with its "Sbjct"
+ *     lines gives two records, the query and the subject;
+ *   - a line with no label continues the record of the labelled line above it
+ *     (a wrapped sequence under its label). Unlabelled lines before the first
+ *     label are a record of their own, with no name.
+ *
+ * The text is split ONLY when at least two different labels each have sequence
+ * of their own, and no label is left without any. In every other case the text
+ * is returned as one record, exactly as pasted, and is read as before: an
+ * ordinary sequence wrapped over several lines has no labels and is never
+ * split, and neither is a single labelled sequence.
+ *
+ * Each record keeps its lines as pasted, labels included: matchSequence strips
+ * them again and reports them, so the page's note about what was set aside is
+ * the same whether or not the text was split.
+ *
+ * Returns [{ name, raw }]: `name` is the label key, or null.
+ */
+export function splitLabelledRecords(raw) {
+  const text = raw == null ? "" : String(raw);
+  const whole = [{ name: null, raw: text }];
+  const source = text.split(/\r?\n/);
+  const found = source.map(classifyLine);
+
+  // FASTA headers are splitFastaRecords' business. This function is only ever
+  // given the text of one headerless record; if a header is here, do nothing.
+  if (found.some((f) => f.kind === "header")) return whole;
+
+  // A lone label-like word is a label only when another line can hold sequence
+  // (the same test stripLineLabels applies).
+  const contentCount = found.filter((f) => f.kind !== "blank").length;
+  const isLabelled = (f) => f.kind === "label" || (f.kind === "lone" && contentCount > 1);
+
+  const groups = [];                 // in order of first appearance
+  const byKey = new Map();           // label key -> its group
+  let current = null;                // the group an unlabelled line continues
+  for (let i = 0; i < source.length; i++) {
+    const f = found[i];
+    if (isLabelled(f)) {
+      if (!byKey.has(f.key)) {
+        const group = { name: f.key, lines: [], sequence: "" };
+        byKey.set(f.key, group);
+        groups.push(group);
+      }
+      current = byKey.get(f.key);
+      current.lines.push(source[i]);
+      current.sequence += f.kind === "label" ? cleanSequence(f.rest) : "";
+      continue;
+    }
+    if (f.kind === "blank") {
+      // A blank line changes nothing; keep it with whatever record is open.
+      if (current) current.lines.push(source[i]);
+      continue;
+    }
+    // A plain line (or a lone word that is not a label): sequence text.
+    if (!current) {
+      current = { name: null, lines: [], sequence: "" };
+      groups.push(current);
+    }
+    current.lines.push(source[i]);
+    current.sequence += cleanSequence(source[i]);
+  }
+
+  const labelled = groups.filter((group) => group.name !== null);
+  // Fewer than two labels: nothing to split.
+  if (labelled.length < 2) return whole;
+  // A label with no sequence under it means the paste is not the simple shape
+  // this function understands. Leave it as it was.
+  if (labelled.some((group) => group.sequence === "")) return whole;
+
+  return groups
+    // Unlabelled text ahead of the first label is kept only if it holds something.
+    .filter((group) => group.name !== null || group.sequence !== "")
+    .map((group) => ({ name: group.name, raw: group.lines.join("\n") }));
 }
 
 /**
@@ -588,6 +863,7 @@ export function normalizeQuery(raw) {
  *   sequence     the query as aligned: cleaned, gap characters removed, U as T
  *   content      what the cleaned paste held: unambiguous, ambiguous, gaps,
  *                invalid (letters that are not nucleotide codes), length
+ *   labels       line labels set aside before cleaning (stripLineLabels)
  *   orientation  "forward" or "reverse", decided on seed counts
  *   hits         the rows to show, each with its alignment
  *   ranked       every candidate that was aligned and passed the listing
@@ -603,10 +879,11 @@ export function normalizeQuery(raw) {
  *   slice        {offset, length} of the query region aligned, for a long read
  */
 export function matchSequence(index, raw, { topN = 5 } = {}) {
-  const { sequence, content } = normalizeQuery(raw);
+  const { sequence, content, labels } = normalizeQuery(raw);
   const out = {
     sequence,
     content,
+    labels,
     orientation: "forward",
     hits: [],
     ranked: [],
@@ -745,13 +1022,35 @@ export function describeIndel(hits, sliceOffset, orientation = "forward", queryL
   };
 }
 
-/** Every record in the pasted text, matched on its own. */
+/**
+ * Every record in the pasted text, matched on its own.
+ *
+ * Records are found in two steps. FASTA headers (">") split the text first,
+ * exactly as before. Text that stands under NO header is then looked at for
+ * labelled lines ("label: sequence"), and split into one record per label when
+ * it holds two or more (splitLabelledRecords; round-3 review B5). A record that
+ * has a FASTA header is never split further: its header already says it is one
+ * sequence.
+ */
 export function matchSequences(index, raw, options) {
   const records = splitFastaRecords(raw || "");
   if (!records.length) {
     return [{ name: "", result: matchSequence(index, "", options) }];
   }
-  return records.map((record) => ({
+  const expanded = [];
+  for (const record of records) {
+    if (record.name === null) {
+      // No FASTA header: one record per label, or the record itself, unchanged,
+      // when it does not hold two or more labelled sequences.
+      const parts = splitLabelledRecords(record.raw);
+      if (parts.length > 1) {
+        for (const part of parts) expanded.push(part);
+        continue;
+      }
+    }
+    expanded.push(record);
+  }
+  return expanded.map((record) => ({
     name: record.name,
     result: matchSequence(index, record.raw, options)
   }));
@@ -762,8 +1061,9 @@ export function matchSequences(index, raw, options) {
  * --------------------------------------------------------------------------- */
 
 /**
- * The query placed in the 479-column alignment window, with the stored
- * sequence of every shown hit under it, column for column.
+ * The query placed in the barcode window (479 columns at window 1, 478 at
+ * window 2), with the stored sequence of every shown hit under it, column for
+ * column.
  *
  * The per-hit alignment above it is a pairwise alignment with gaps. This is
  * the other view, the one the curator report draws and the one people reach
@@ -776,25 +1076,39 @@ export function matchSequences(index, raw, options) {
  *
  * Returns null when the query cannot be placed (nothing in the release shares
  * a run with it) or when there are no hits. `outside` counts the query's bases
- * that fall before or after the window and so are not shown.
+ * that fall before or after the window and so are not shown (at window 2 that
+ * includes a base at frame column 1). `positions` holds the label of each
+ * shown column, from the window's one conversion function, for the ruler:
+ * "1".."479" at window 1, "1".."478" at window 2.
  */
 export function stackedRows(index, result) {
   if (!result || !result.sequence || !result.hits || !result.hits.length) return null;
   const match = findMatches(index, result.sequence);
   if (!match) return null;
+  const window = index.window;
   const placement = placeInWindow(index, result.sequence.replace(/-/g, ""), match.best);
-  const window = new Array(index.windowLength).fill("-");
+  // One cell per WINDOW column; cell k is frame column window.first + k.
+  const cells = new Array(window.width).fill("-");
   let outside = 0;
   for (let i = 0; i < placement.oriented.length; i++) {
     const column = placement.columns[i];
-    if (column >= 1 && column <= index.windowLength) window[column - 1] = placement.oriented[i];
+    if (window.inWindow(column)) cells[column - window.first] = placement.oriented[i];
     else outside++;
   }
+  const positions = [];
+  for (let column = window.first; column <= window.last; column++) {
+    positions.push(window.positionLabel(column));
+  }
+  /* A hit's row is its stored sequence's window columns. A sequence that is
+     not frame-wide (none in any payload so far) is shown as stored, as it
+     always was. */
+  const rowOf = (seq) => (seq.length === window.frameWidth ? window.windowSlice(seq) : seq);
   return {
-    query: window.join(""),
+    query: cells.join(""),
     orientation: match.best.orientation,
     outside,
-    rows: result.hits.map((hit) => ({ name: hit.name, seq: index.entries[hit.entryIndex].seq }))
+    positions,
+    rows: result.hits.map((hit) => ({ name: hit.name, seq: rowOf(index.entries[hit.entryIndex].seq) }))
   };
 }
 

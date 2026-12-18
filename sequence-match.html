@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MalAvi BLAST</title>
-<meta name="description" content="Paste a cytochrome b sequence and it is compared to every lineage in the current release of MalAvi. Runs in your browser.">
+<meta name="description" content="Compares a cytochrome b sequence that you paste with every lineage in the current release of MalAvi. The analysis runs in your browser, so you are not uploading your sequence anywhere.">
 <link rel="icon" href="assets/img/favicon.ico">
 <link rel="stylesheet" href="assets/css/malavi.css">
 <style>
 /* ===========================================================================
    Page-specific layout only. Every color, font and control style comes from
-   assets/css/malavi.css, so this page follows the site's theme toggle and its
-   palette without holding a second copy of either.
+   assets/css/malavi.css, so this page follows the site's palette without holding
+   a second copy of it.
    =========================================================================== */
 .match { max-width: 1460px; margin: 0 auto; padding: 28px 24px 96px; }
 .match h1 { font-family: "League Gothic", Impact, sans-serif; font-weight: 400;
@@ -80,7 +80,6 @@
     <nav class="primary">
       <a href="index.html" style="text-decoration:none">Back to MalAvi</a>
     </nav>
-    <button class="theme-toggle" id="themeBtn" type="button">Dark</button>
   </div>
 </header>
 
@@ -97,7 +96,7 @@
       important thing). The name is the one the old shiny app had, because that is what
       people look for; it is not NCBI BLAST, and the numbers here are not BLAST scores.</p>
     <p>This is run through your browser, so by pasting a sequence here you are not
-      uploading it anywhere, it remains private. This is meant to replace the shiny app we
+      uploading it anywhere and it remains private. This page replaces the Shiny app that we
       were using previously.</p>
   </div>
 
@@ -173,6 +172,7 @@ import {
   matchSequences, hitRow, toCsv, summaryLine, stackedRows, TABLE_COLUMNS
 } from "./assets/js/sequence-match.mjs";
 import { formerlyWords } from "./assets/js/lineage-history.mjs";
+import { sequenceIndexFile } from "./assets/js/barcode-window.mjs";
 
 /* Bumped when the page's behaviour changes, and written into the CSV and the
    summary line so a saved result says which version produced it. */
@@ -181,22 +181,6 @@ const PAGE_VERSION = "1.3";
 const $ = (id) => document.getElementById(id);
 const statusBox = $("status");
 const outBox = $("out");
-
-/* --- theme toggle: the same behaviour as the site's other standalone pages --- */
-(function () {
-  const root = document.documentElement;
-  const button = $("themeBtn");
-  const isDark = () => {
-    const set = root.getAttribute("data-theme");
-    if (set) return set === "dark";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  };
-  button.addEventListener("click", () => {
-    root.setAttribute("data-theme", isDark() ? "light" : "dark");
-    button.textContent = isDark() ? "Light" : "Dark";
-  });
-  button.textContent = isDark() ? "Light" : "Dark";
-})();
 
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) =>
@@ -217,8 +201,18 @@ let lastTopN = 5;
    tables_index.json lists it (since 2026-11-03), as malavi.js does: fetching
    it unconditionally put a 404 in the console on every visit. */
 let history = null;
-fetch("assets/data/tables_index.json")
+/* tables_index.json is read once: it says whether the release has a Lineage
+   History table, and (from the next edition) which file holds the sequence
+   index (barcode-window.mjs sequenceIndexFile; key absent =
+   lineage_sequences.json). If it does not load, the page does NOT fall back to
+   lineage_sequences.json: after the per-edition switch that file can be an
+   older edition's, in the other window. sequenceIndexFile() refuses, and the
+   page says the index did not load and keeps Run disabled (code review A of
+   2026-11-25, SHOULD 5). */
+const tablesIndexPromise = fetch("assets/data/tables_index.json")
   .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null);
+tablesIndexPromise
   .then((index) => (index && index.tables && index.tables.lineage_history
     ? fetch("assets/data/tables/lineage_history.json") : null))
   .then((r) => (r && r.ok ? r.json() : null))
@@ -237,7 +231,8 @@ $("run").disabled = true;
 $("demo").disabled = true;
 
 try {
-  const payload = await fetch("assets/data/lineage_sequences.json").then((r) => {
+  const indexFile = sequenceIndexFile(await tablesIndexPromise);
+  const payload = await fetch("assets/data/" + indexFile).then((r) => {
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   });
@@ -252,9 +247,11 @@ try {
     "). Reload the page, or send us the sequence and we will match it for you.";
 }
 
-/** All the shown hits under the query, in the release's 479-column window, in
-    60-column blocks: a dot where a hit carries the query's base, its own base
-    where it differs, gaps and ambiguity codes as stored. */
+/** All the shown hits under the query, in the release's barcode window (479
+    columns at window 1, 478 at window 2), in 60-column blocks: a dot where a
+    hit carries the query's base, its own base where it differs, gaps and
+    ambiguity codes as stored. The ruler shows the positions stackedRows()
+    labels through the window's one conversion function. */
 function stackedBlock(stack) {
   if (!stack) {
     return `<div class="aln"><p class="fine">The query could not be placed in the barcode ` +
@@ -268,8 +265,10 @@ function stackedBlock(stack) {
     const end = Math.min(at + width, stack.query.length);
     let ruler = "";
     for (let column = at + 1; column <= end; column++) {
+      // Every tenth shown column gets its position; `column` counts shown
+      // columns from 1, and stack.positions[column - 1] is that column's label.
       if (column % 10 === 0) {
-        const label = String(column);
+        const label = stack.positions ? stack.positions[column - 1] : String(column);
         ruler = ruler.slice(0, Math.max(0, ruler.length - label.length + 1)) + label;
       } else {
         ruler += " ";
@@ -353,6 +352,12 @@ function resultHtml(record, i, several) {
     notes.push(`${content.gaps} gap ${content.gaps === 1 ? "character" : "characters"} ` +
       `(&ldquo;-&rdquo;) removed before matching`);
   }
+  if (r.labels && r.labels.length) {
+    notes.push(`${r.labels.length === 1 ? "a label" : r.labels.length + " labels"} ` +
+      `at the start of a line (${r.labels.slice(0, 5).map(escapeHtml).join(", ")}` +
+      `${r.labels.length > 5 ? ", ..." : ""}) ` +
+      `set aside, not read as sequence`);
+  }
   if (content.invalid) {
     notes.push(`${content.invalid} ${content.invalid === 1 ? "letter" : "letters"} that ` +
       `${content.invalid === 1 ? "is" : "are"} not a nucleotide code, treated as N`);
@@ -382,7 +387,7 @@ function resultHtml(record, i, several) {
         `Check that it is a haemosporidian cytochrome <i>b</i> sequence.`
     };
     parts.push(`<p class="fine">${why[r.reason] || why["no-seeds"]} ` +
-      `Send it to us either way.</p>`);
+      `Please also send the sequence to the curators for review.</p>`);
     return parts.join("");
   }
 

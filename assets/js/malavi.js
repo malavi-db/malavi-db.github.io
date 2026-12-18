@@ -14,6 +14,7 @@
 /* The map's transmission rule lives in its own module so the test can import it. */
 import { transmissionClass, siteClass, CLASSES } from "./transmission.mjs";
 import { historyHtml as renderHistory } from "./lineage-history.mjs";
+import { previousRelease } from "./downloads.mjs";
 import {
   equalEarthForward, equalEarthInverse, EQUAL_EARTH_X_MAX, EQUAL_EARTH_Y_MAX,
   clipRingToLongitudes, densifyRing, worldOutline
@@ -52,7 +53,10 @@ const optional = (url) =>
 /* POINTS is every sampling site with coordinates (export/build_site_points.R), for
    the map page. Optional like the feeds above: without it the map page says so
    and the rest of the site is unaffected. */
-const [STATS, TABLE_INDEX, MAP, REPORTS, QUEUE, CONTRIBUTORS, RESERVED, BIRDS, POINTS] =
+/* DOWNLOADS names the one previous release still online (export/prune_site_files.py).
+   Optional: without it the Tables page simply offers no previous release. */
+const [STATS, TABLE_INDEX, MAP, REPORTS, QUEUE, CONTRIBUTORS, RESERVED, BIRDS, POINTS,
+       DOWNLOADS] =
   await Promise.all([
   feed("assets/data/site_stats.json"),
   feed("assets/data/tables_index.json"),
@@ -62,7 +66,8 @@ const [STATS, TABLE_INDEX, MAP, REPORTS, QUEUE, CONTRIBUTORS, RESERVED, BIRDS, P
   optional("assets/data/contributors.json"),
   optional("assets/data/reserved_names.json"),
   optional("assets/data/bird_names.json"),
-  optional("assets/data/site_points.json")
+  optional("assets/data/site_points.json"),
+  optional("assets/data/downloads.json")
 ]);
 
 /* The one sentence every "the checklist does not know this bird" answer ends on.
@@ -82,22 +87,6 @@ const CHECKLIST_BEHIND_NOTE =
      bump the release, re-run the generator, and the whole site follows.
      TABLE_INDEX carries the table column specs; MAP carries the fixed basemap
      shapes and the MalAvi-name -> basemap-name aliases. */
-
-  /* ------------------------------------------------------------------ theme */
-  var root = document.documentElement;
-  var themeBtn = document.getElementById("themeBtn");
-  function prefersDark() {
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  }
-  function currentlyDark() {
-    var set = root.getAttribute("data-theme");
-    return set ? set === "dark" : prefersDark();
-  }
-  themeBtn.addEventListener("click", function () {
-    root.setAttribute("data-theme", currentlyDark() ? "light" : "dark");
-    themeBtn.textContent = currentlyDark() ? "Light" : "Dark";
-  });
-  themeBtn.textContent = currentlyDark() ? "Light" : "Dark";
 
   /* ------------------------------------------------------------- navigation */
   function show(name) {
@@ -394,7 +383,7 @@ const CHECKLIST_BEHIND_NOTE =
     if (!items.length) {
       queueTrack.style.display = "none";
       if (note) note.textContent =
-        "No submissions are in the queue yet. This page will list them as they arrive.";
+        "There are no submissions in the queue at the moment.";
     } else {
       queueTrack.innerHTML = items.map(function (it) {
         return '<div class="status-row">' +
@@ -406,8 +395,8 @@ const CHECKLIST_BEHIND_NOTE =
           "</div>";
       }).join("");
       if (note) note.textContent =
-        n(items.length) + (items.length === 1 ? " submission" : " submissions") +
-        " awaiting curation. Every one is reviewed by a curator before anything enters the database.";
+        n(items.length) + (items.length === 1 ? " submission is" : " submissions are") +
+        " under review.";
     }
   }
 
@@ -417,7 +406,7 @@ const CHECKLIST_BEHIND_NOTE =
     var cnote = document.getElementById("contribNote");
     if (!people.length) {
       board.style.display = "none";
-      if (cnote) cnote.textContent = "The board fills in once the new submission route opens.";
+      if (cnote) cnote.textContent = "No contributor has asked to be listed at this time.";
     } else {
       board.innerHTML = people.map(function (p, i) {
         return '<div class="board-row">' +
@@ -429,7 +418,7 @@ const CHECKLIST_BEHIND_NOTE =
           '<span class="metric">' + n(p.records) + "<small>Records</small></span>" +
           "</div>";
       }).join("");
-      if (cnote) cnote.textContent = "Updated with every release. Listing is opt-in.";
+      if (cnote) cnote.textContent = "This list is updated with each release. A contributor is listed only if they asked to be listed.";
     }
   }
 
@@ -479,9 +468,26 @@ const CHECKLIST_BEHIND_NOTE =
   if (alignmentLink) {
     alignmentLink.href = "assets/downloads/malavi_alignment_" + RELEASE + ".fasta";
   }
+  /* The longer cytochrome b reads (release plan D22): a file only some releases
+     carry. The link stays hidden unless the payload says this release has reads,
+     so the page never offers a file that was not written. */
+  var extendedLink = document.getElementById("dlExtended");
+  if (extendedLink && STATS.cytb_extended_reads > 0) {
+    extendedLink.href = "assets/downloads/malavi_cytb_extended_" + RELEASE + ".fasta";
+    extendedLink.hidden = false;
+  }
   var everythingLink = document.getElementById("dlEverything");
   if (everythingLink) {
     everythingLink.href = "assets/downloads/malavi_" + RELEASE + ".zip";
+  }
+  /* One previous release stays online, as its zip only (A24). Shown only when
+     downloads.json was written for this release (see downloads.mjs). */
+  var previousLink = document.getElementById("dlPrevious");
+  var previous = previousRelease(DOWNLOADS, RELEASE);
+  if (previousLink && previous) {
+    previousLink.href = previous.href;
+    document.getElementById("dlPreviousDate").textContent = previous.release;
+    previousLink.hidden = false;
   }
 
   /* ------------------------------------------------------ known data issues */
@@ -651,8 +657,13 @@ const CHECKLIST_BEHIND_NOTE =
       ? slice.map(function (row) {
           return "<tr>" + cols.map(function (c, i) { return cellHtml(c, i, row); }).join("") + "</tr>";
         }).join("")
-      : '<tr><td class="empty" colspan="' + cols.length +
-        '">No rows match those filters. Clear one to widen the search.</td></tr>';
+      : '<tr><td class="empty" colspan="' + cols.length + '">' +
+        /* A table can ship with no rows at all (Removed Records in an edition that
+           removed nothing): say so, rather than blame the filters. */
+        (state.table.rows.length
+          ? "No rows match those filters. Clear one to widen the search."
+          : "This table has no rows in this release.") +
+        "</td></tr>";
 
     document.getElementById("tvCount").textContent =
       rows.length.toLocaleString() + " matching row" + (rows.length === 1 ? "" : "s") +
@@ -717,13 +728,21 @@ const CHECKLIST_BEHIND_NOTE =
 
   function loadChecker() {
     if (!checkerPromise) {
-      checkerPromise = Promise.all([
-        import("./sequence-check.mjs"),
-        fetch("assets/data/lineage_sequences.json").then(function (r) {
-          if (!r.ok) throw new Error("could not load the lineage index");
-          return r.json();
-        })
-      ]).then(function (parts) {
+      /* Which file holds the index: tables_index.json's `sequence_index` from
+         the next edition on (a per-edition name, so a cached old checker never
+         reads new data), lineage_sequences.json when it is absent, as today.
+         barcode-window.mjs says which; it is small and sequence-check.mjs
+         imports it anyway, so asking it first costs one short request. */
+      checkerPromise = import("./barcode-window.mjs").then(function (windowModule) {
+        var indexFile = windowModule.sequenceIndexFile(TABLE_INDEX);
+        return Promise.all([
+          import("./sequence-check.mjs"),
+          fetch("assets/data/" + indexFile).then(function (r) {
+            if (!r.ok) throw new Error("could not load the lineage index");
+            return r.json();
+          })
+        ]);
+      }).then(function (parts) {
         var module = parts[0];
         return { module: module, index: module.buildIndex(parts[1]) };
       });
@@ -752,10 +771,10 @@ const CHECKLIST_BEHIND_NOTE =
           '<button class="btn ghost" type="button" data-name-suggest="' + outId + '-host" ' +
             'data-out="' + outId + '-name">Check the name</button>' +
         '</div>' +
-        '<p class="fine">A new lineage takes \u201ca 5-6 letter acronym based on the scientific name ' +
-          'of the first encountered host species followed by a two-digit number\u201d. Both the ' +
-          'five- and six-letter forms are in use, so this shows you the numbers each has ' +
-          'already taken rather than picking for you. A curator confirms the final name.</p>' +
+        '<p class="fine">The MalAvi naming rule is \u201ca 5-6 letter acronym based on the scientific name ' +
+          'of the first encountered host species followed by a two-digit number\u201d. Both five- ' +
+          'and six-letter acronyms are being used, so the page lists the numbers already used ' +
+          'with each acronym type. The final lineage name is confirmed by the curators.</p>' +
         '<div class="naming-out" id="' + outId + '-name"></div>' +
       '</div>';
   }
@@ -838,6 +857,47 @@ const CHECKLIST_BEHIND_NOTE =
     return TABLES.filter(function (t) { return t.id === id; })[0] || null;
   }
 
+  /* Names that are never given again (decision D13 of 2026-11-24): every name a
+     published table records that is not a current lineage. The Lineage History
+     and the Removed Records table are read when the release publishes them
+     (neither does through 2026-09-15, so today the list is empty and nothing
+     changes). The Lineage Names table's alternative names of MalAvi form are
+     part of the taken-name set, but reading them changes today's proposals
+     (235 alternative names in the 2026-09-15 release carry a number above the
+     highest current one for their acronym), so they are left out until it is
+     decided when that starts. Set this to true to include them. */
+  var TAKEN_NAMES_INCLUDE_ALTERNATIVE_NAMES = false;
+
+  /* The retired-name list for the name helpers, from the tables above.
+     Resolves to [] when none of them is published. When one IS published but
+     does not load, it rejects (retiredLineageNames throws), and the lookup and
+     the naming box say so instead of answering: an empty list would let a name
+     that is never given again be proposed again (code review A of 2026-11-25,
+     SHOULD 5). */
+  function retiredNames(checker) {
+    return Promise.all([
+      tableOutcome("lineage_history"),
+      tableOutcome("removed_records"),
+      TAKEN_NAMES_INCLUDE_ALTERNATIVE_NAMES ? tableOutcome("lineage_names") : Promise.resolve(null)
+    ]).then(function (tables) {
+      return checker.module.retiredLineageNames(checker.index,
+        { history: tables[0], removedRecords: tables[1], altNames: tables[2] });
+    });
+  }
+
+  /* One table's rows as objects keyed by column; null when the release does
+     not publish the table; an Error (resolved, not thrown) when it is published
+     and did not load. Used where "not published" and "did not load" must not be
+     confused: the retired-name list above. */
+  function tableOutcome(id) {
+    if (!tableById(id)) return Promise.resolve(null);
+    return tableRecords(id).then(function (records) {
+      return records === null
+        ? new Error("the " + tableById(id).title + " table did not load")
+        : records;
+    });
+  }
+
   /* One table's rows as objects keyed by column, or null if it cannot be had. */
   function tableRecords(id) {
     var table = tableById(id);
@@ -893,8 +953,16 @@ const CHECKLIST_BEHIND_NOTE =
         tableRecords("lineage_names"),
         /* The Lineage History: a release table since 2026-09-25, so absent from
            an older release's site and then simply not consulted. */
-        tableRecords("lineage_history")
+        tableRecords("lineage_history"),
+        retiredNames(checker)
       ]).then(function (tables) {
+        /* Asked again with the retired names when there are any, so a name no
+           longer in use, and the retired numbers of its acronym, are reported.
+           With none (every release through 2026-09-15) the first answer stands. */
+        var retired = tables[3];
+        if (retired.length) {
+          found = checker.module.lookupLineageName(checker.index, typed, RESERVED, retired);
+        }
         box.innerHTML = lineageLookupHtml(found, tables[0], tables[1], tables[2]);
       });
     }).catch(function (err) {
@@ -987,6 +1055,12 @@ const CHECKLIST_BEHIND_NOTE =
           (r.ref ? " (" + escapeHtml(r.ref) + ")" : "") + ".</p>");
       });
       parts.push(historyHtml());
+      /* A name that was a MalAvi lineage is never given again (decision of
+         2026-11-24). Absent until a release publishes the tables that say so. */
+      if (found.retiredName) {
+        parts.push('<p class="fine"><b>Not available.</b> This name was used for a MalAvi ' +
+          "lineage and is not given again.</p>");
+      }
     }
 
     if (found.claim) {
@@ -997,7 +1071,7 @@ const CHECKLIST_BEHIND_NOTE =
     }
 
     var same = found.sameAcronym;
-    if (same && (same.taken || same.claims.length)) {
+    if (same && (same.taken || same.claims.length || (same.retired && same.retired.length))) {
       var others = [];
       if (same.taken) {
         others.push(same.taken + (same.taken === 1 ? " lineage in the release uses "
@@ -1007,6 +1081,11 @@ const CHECKLIST_BEHIND_NOTE =
       if (same.claims.length) {
         others.push("submissions in the queue have claimed " +
           same.claims.map(function (c) { return escapeHtml(c.name); }).join(", "));
+      }
+      // Retired names on the acronym (D13); the key is absent when there are none.
+      if (same.retired && same.retired.length) {
+        others.push("names no longer in use, which are not given again: " +
+          same.retired.map(escapeHtml).join(", "));
       }
       parts.push('<p class="fine">' + others.join("; ") + ".</p>");
     }
@@ -1030,8 +1109,8 @@ const CHECKLIST_BEHIND_NOTE =
         renderResults(out, checker.module.checkSequences(checker.index, raw));
       }).catch(function (err) {
         renderMessage(out, "stop", "Could not run the checks",
-          "The lineage index did not load (" + err.message + "). Please reload the page, " +
-          "or send us the sequence and we will check it for you.");
+          "The lineage index did not load (" + err.message + "). Please reload the page. " +
+          "If that does not help, email the sequence to the curators and they will check it.");
       });
       return;
     }
@@ -1045,7 +1124,14 @@ const CHECKLIST_BEHIND_NOTE =
       var nameBox = document.getElementById(namer.dataset.out);
       nameBox.innerHTML = "<p class=\"fine\">Checking the names in use…</p>";
       loadChecker().then(function (checker) {
-        var suggestion = checker.module.suggestLineageName(checker.index, host, RESERVED, BIRDS);
+        // The retired names (D13) come from the published tables; [] today.
+        return retiredNames(checker).then(function (retired) {
+          return { checker: checker, retired: retired };
+        });
+      }).then(function (loaded) {
+        var checker = loaded.checker;
+        var suggestion = checker.module.suggestLineageName(checker.index, host, RESERVED, BIRDS,
+          loaded.retired);
         if (!suggestion.ok) {
           nameBox.innerHTML = '<p class="fine">' + suggestion.message + "</p>";
           return;
@@ -1069,6 +1155,11 @@ const CHECKLIST_BEHIND_NOTE =
                 ? " Already claimed by a submission ahead of you: " + held +
                   ". Priority goes by the date a submission arrives."
                 : "") +
+              /* Retired numbers (names never given again): absent today. */
+              (option.retired && option.retired.length
+                ? " No longer in use and not given again: " +
+                  option.retired.map(escapeHtml).join(", ") + "."
+                : "") +
               "</span></li>";
           }).join("");
         }
@@ -1082,7 +1173,7 @@ const CHECKLIST_BEHIND_NOTE =
             (aside ? ", " + aside : "") +
             (inUse
               ? ", following the acronym MalAvi already uses for this host:"
-              : ". Neither acronym is in use yet, so both are open — note that a lineage " +
+              : ". Neither acronym has been used yet, so either can be used. Note that a lineage " +
                 "from this host may still exist under one of the older, less regular names:") +
             "</p>";
         }
@@ -1097,13 +1188,13 @@ const CHECKLIST_BEHIND_NOTE =
           taxNote = '<p class="fine">The current name for <i>' + escapeHtml(tax.name) +
             '</i> is <i>' + escapeHtml(tax.current) + '</i>. The acronyms for ' +
             (suggestion.synonym ? 'both names are shown below' : 'the name you typed are shown below') +
-            ' — follow whichever name your paper will use, since the lineage name ' +
+            '. Use the name that your paper will use, since the lineage name ' +
             'should match it.</p>';
         } else if (tax.status === "genus-only") {
           taxNote = '<p class="fine"><b>' + escapeHtml(tax.genus) + '</b> is a bird genus (' +
             escapeHtml(tax.family || "family unknown") + '), but <b><i>' + escapeHtml(tax.name) +
-            '</i> is not one of its species in the eBird/Clements checklist.</b> Worth ' +
-            'checking the spelling. ' + CHECKLIST_BEHIND_NOTE + '</p>';
+            '</i> is not one of its species in the eBird/Clements checklist.</b> Please ' +
+            'check the spelling. ' + CHECKLIST_BEHIND_NOTE + '</p>';
         } else if (tax.status === "unknown") {
           taxNote = '<p class="fine"><b><i>' + escapeHtml(tax.name) + '</i> is not in the ' +
             'eBird/Clements checklist, and neither is the genus.</b> Please check the ' +
@@ -1134,12 +1225,12 @@ const CHECKLIST_BEHIND_NOTE =
               escapeHtml((RESERVED.generated || "").slice(0, 10)) +
               ". A submission that arrived after that is not shown here."
             : ". Submissions still in the queue could not be checked.") +
-          " Send the sequence, the host and the name you prefer with the " +
-          'submission form and a curator will confirm it. Please wait for that before ' +
-          'depositing in GenBank — the same name has to end up in all three places.</p>';
+          " Send the sequence, the host species and the name you prefer through the " +
+          'submission form and a curator will confirm the name. Please wait for that confirmation before ' +
+          'depositing in GenBank, so that the name is the same in your paper, in GenBank and in MalAvi.</p>';
       }).catch(function (err) {
         nameBox.innerHTML = '<p class="fine">Could not read the lineage names (' +
-          err.message + ").</p>";
+          escapeHtml(err.message) + ").</p>";
       });
       return;
     }
@@ -1196,7 +1287,7 @@ const CHECKLIST_BEHIND_NOTE =
     }
 
     /* Genus colors from the same tokens as the charts, read once from CSS so the
-       theme toggle and the palette stay the single source. */
+       palette stays the single source. */
     function genusColor(g) {
       var slot = SLOT[g];
       var v = slot ? getComputedStyle(document.documentElement).getPropertyValue(slot.varName) : "";
@@ -1638,14 +1729,7 @@ const CHECKLIST_BEHIND_NOTE =
                weight: 1, fillOpacity: 1 };
     }
 
-    /* The sea and the land take their colors from the theme's tokens when they
-       are drawn, so a theme switched afterwards has to repaint them: Leaflet
-       holds the colors it was given, not the tokens they came from. */
     var oceanLayer = null, landLayer = null;
-    new MutationObserver(function () {
-      if (oceanLayer) oceanLayer.setStyle(oceanStyle());
-      if (landLayer) landLayer.setStyle(landStyle());
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     function init() {
       if (map) { map.invalidateSize(); return; }

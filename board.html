@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MalAvi curators' board</title>
-<meta name="description" content="Where each submission to MalAvi stands. For curators.">
+<meta name="description" content="This page shows the state of each submission to MalAvi. It is for the curators.">
 <!-- For the curators, not for search engines. The contents are encrypted either way; this
      only keeps an empty password box out of search results. -->
 <meta name="robots" content="noindex, nofollow">
@@ -13,8 +13,8 @@
 <style>
 /* ===========================================================================
    Page-specific layout only. Every color, font and control style comes from
-   assets/css/malavi.css, so this page follows the site's theme toggle and its
-   palette without holding a second copy of either.
+   assets/css/malavi.css, so this page follows the site's palette without holding
+   a second copy of it.
    =========================================================================== */
 .board { max-width: 1180px; margin: 0 auto; padding: 28px 24px 96px; }
 .board h1 { font-family: "League Gothic", Impact, sans-serif; font-weight: 400;
@@ -56,8 +56,18 @@
 
 .finished { margin-top: 26px; font-size: 13.5px; color: var(--ink-2); }
 .finished summary { cursor: pointer; color: var(--ink-3); }
+/* A card's "Lead actions": closed until a lead curator opens it. */
+.lead-actions { margin-top: 12px; }
+.lead-actions summary { cursor: pointer; color: var(--ink-3); }
+.lead-actions .sub-links { margin-top: 8px; }
 .finished ul { margin: 10px 0 0; padding-left: 18px; }
 .finished li { margin-bottom: 4px; }
+/* "Recent decisions" (2026-11-22): open by default, a plain dated list. */
+.recent { margin-top: 26px; font-size: 13.5px; color: var(--ink-2); }
+.recent summary { cursor: pointer; color: var(--ink-3); }
+.recent ul { margin: 10px 0 0; padding-left: 18px; }
+.recent li { margin-bottom: 4px; }
+.recent .when { color: var(--ink-3); font-variant-numeric: tabular-nums; }
 
 .foot { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--rule);
   font-size: 12.5px; color: var(--ink-3); }
@@ -81,7 +91,6 @@
     <nav class="primary">
       <a href="index.html" style="text-decoration:none">Back to MalAvi</a>
     </nav>
-    <button class="theme-toggle" id="themeBtn" type="button">Dark</button>
   </div>
 </header>
 
@@ -91,8 +100,8 @@
   <p class="eyebrow">MalAvi &middot; for curators</p>
   <h1>Curators' board</h1>
   <div class="lede">
-    <p>Where each submission stands: what has been recorded on it, and what it is waiting
-      on. It needs the curators' password.</p>
+    <p>This page shows the state of each submission: what has been recorded on it, and what it is
+      waiting on. It is for the curators and needs the curators' password.</p>
   </div>
 
   <!-- The gate. Shown until the board opens. -->
@@ -110,6 +119,12 @@
   <div id="out" hidden>
     <p class="fine" id="asof"></p>
     <div class="subs" id="subs"></div>
+    <!-- Who decided what, newest first, from the ledger (2026-11-22). -->
+    <details class="recent" id="recent" open hidden>
+      <summary id="recentSummary"></summary>
+      <p class="flag-hint" id="recentNote"></p>
+      <ul id="recentList"></ul>
+    </details>
     <details class="finished" id="finished" hidden>
       <summary id="finishedSummary"></summary>
       <ul id="finishedList"></ul>
@@ -140,28 +155,13 @@
    =========================================================================== */
 import {
   decryptBoard, stateWords, dayOf, daysSince, daysWords, waitingWords, verdictWords, safeLink,
-  flagsOf, flagButtons, assigneeWords
+  flagsOf, flagButtons, assigneeWords, leadActions, LEAD_ACTIONS_NOTE,
+  recentDecisions, RECENT_DECISIONS_NOTE, momentOf
 } from "./assets/js/board.mjs";
 
 const $ = (id) => document.getElementById(id);
 const BOARD_URL = "assets/data/board.json";
 const STORAGE_KEY = "malavi-board-password";
-
-/* --- theme toggle: the same behaviour as the site's other standalone pages --- */
-(function () {
-  const root = document.documentElement;
-  const button = $("themeBtn");
-  const isDark = () => {
-    const set = root.getAttribute("data-theme");
-    if (set) return set === "dark";
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  };
-  button.addEventListener("click", () => {
-    root.setAttribute("data-theme", isDark() ? "light" : "dark");
-    button.textContent = isDark() ? "Light" : "Dark";
-  });
-  button.textContent = isDark() ? "Light" : "Dark";
-})();
 
 /* Everything from the board goes through this before it reaches innerHTML,
    quotes included, because some of it lands inside attributes. */
@@ -242,6 +242,11 @@ function submissionHtml(row, now) {
   if (row.names) {
     facts.push(["Names", `${escapeHtml(row.names)} reserved`]);
   }
+  if (row.names_pending) {
+    facts.push(["Names pending",
+      `revision ${escapeHtml(row.names_pending)}: the lead settles the names before ` +
+      `they are confirmed to the submitter`]);
+  }
   if (row.embargoed) {
     facts.push(["Records", "held back until the study is published"]);
   }
@@ -257,6 +262,29 @@ function submissionHtml(row, now) {
     links.push(`<a class="btn" href="${escapeHtml(verdictUrl)}" target="_blank" ` +
       `rel="noopener">Record a verdict</a>`);
   }
+  // 2026-11-12: file a corrected workbook as the next revision (curators only; the
+  // cycle files it, screens it and replaces the report at the same link).
+  const uploadUrl = safeLink(row.upload_link);
+  if (uploadUrl) {
+    links.push(`<a class="btn ghost" href="${escapeHtml(uploadUrl)}" target="_blank" ` +
+      `rel="noopener">Upload revised workbook</a>`);
+  }
+
+  // 2026-11-13: a lead curator's decisions, collapsed so the card stays short for
+  // everyone else. Present only when the board file carries the links (the form's
+  // "Lead decision" page is configured); every link went through safeLink.
+  const lead = leadActions(row);
+  const leadBlock = lead.length
+    ? `<details class="lead-actions"><summary>Lead actions</summary>` +
+      `<div class="flag-hint">${escapeHtml(LEAD_ACTIONS_NOTE)}</div>` +
+      `<div class="sub-links">${lead.map((a) =>
+        `<a class="btn ghost" href="${escapeHtml(a.url)}" target="_blank" rel="noopener">` +
+        `${escapeHtml(a.label)}</a>`).join("")}</div>` +
+      lead.map((a) =>
+        `<div class="flag-hint"><b>${escapeHtml(a.label)}:</b> ${escapeHtml(a.hint)}</div>`)
+        .join("") +
+      `</details>`
+    : "";
 
   return `<div class="card sub">
     <div class="sub-head">
@@ -269,6 +297,7 @@ function submissionHtml(row, now) {
       ? `<b>Waiting on ${escapeHtml(waiting.who)}.</b> ` : ""}${escapeHtml(waiting.text)}</p>
     <dl class="sub-facts">${facts.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
     ${links.length ? `<div class="sub-links">${links.join("")}</div>` : ""}
+    ${leadBlock}
   </div>`;
 }
 
@@ -278,6 +307,16 @@ function show(board, written) {
   $("subs").innerHTML = rows.length
     ? rows.map((row) => submissionHtml(row, now)).join("")
     : `<p class="fine">No submission is in review.</p>`;
+
+  // "Recent decisions": absent from a file older than 2026-11-22, then hidden.
+  const recent = recentDecisions(board);
+  $("recent").hidden = recent.length === 0;
+  $("recentSummary").textContent =
+    `Recent decisions (the last ${recent.length})`;
+  $("recentNote").textContent = RECENT_DECISIONS_NOTE;
+  $("recentList").innerHTML = recent.map((item) =>
+    `<li><span class="when">${escapeHtml(momentOf(item.at))}</span> ` +
+    `${escapeHtml(item.text)}</li>`).join("");
 
   const finished = board.finished || [];
   $("finished").hidden = finished.length === 0;
@@ -343,6 +382,7 @@ $("forget").addEventListener("click", () => {
   forget();
   current = "";
   $("subs").innerHTML = "";
+  $("recentList").innerHTML = "";
   $("finishedList").innerHTML = "";
   $("out").hidden = true;
   $("gate").hidden = false;

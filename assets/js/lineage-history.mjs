@@ -13,17 +13,25 @@
  * the Python and malaviR all write "renamed", so a rename showed nothing.
  *
  * Pure functions; the rows are the table's records as objects keyed by column
- * (lineage, event, old, new, old_seq, new_seq, date, reason, source, release).
+ * (lineage, event, old, new, old_seq, new_seq, date, reason, source, release,
+ * old_label, new_label, old_genbank_acc, seq: export/build_tables_json.R maps all
+ * fourteen since 2026-11-26). Nothing here relies on the table's key.
  * See tests/test_lineage_history.mjs.
  * ============================================================================= */
 
-/* The four events, exactly as the table writes them. */
-export const EVENTS = ["sequence_updated", "renamed", "merged_into", "removed"];
+/* The six events, exactly as the table writes them. species_updated and
+   genus_updated were added on 2026-11-25 (release plan T6, decision D24): the
+   lineage keeps its name and sequence, so neither moves a name forward or back
+   (they are not in RENAMING) and both only appear in `events`, with their
+   OLD_LABEL / NEW_LABEL as old_label / new_label. */
+export const EVENTS = ["sequence_updated", "renamed", "merged_into", "removed",
+                       "species_updated", "genus_updated"];
 
 /* The events that change which name is current. A sequence update keeps the name. */
 const RENAMING = new Set(["renamed", "merged_into"]);
 
-const WORDS = { renamed: "renamed", merged_into: "merged into", removed: "removed" };
+const WORDS = { renamed: "renamed", merged_into: "merged into", removed: "removed",
+                species_updated: "species changed", genus_updated: "genus changed" };
 
 const up = (v) => String(v || "").toUpperCase();
 
@@ -66,7 +74,13 @@ export function historyOf(records, name) {
   const all = records || [];
   const rows = all.filter((r) => up(r.old) === wanted || up(r.new) === wanted ||
     up(r.lineage) === wanted);
-  rows.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")));
+  /* Oldest first; events of one date in SEQ order (the table's number for a
+     lineage's events of one date, ruling of 2026-11-25). A row without `seq`
+     reads as 1, as the table reads a blank SEQ (an edition built before the
+     column), and the sort then keeps table order. */
+  const seqOf = (r) => Number(r.seq) || 1;
+  rows.sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) ||
+    seqOf(a) - seqOf(b));
 
   /* Backwards: every name renamed or merged into `name`, then every name renamed
      or merged into those, and so on. Breadth-first, so nearer names come first;
@@ -131,9 +145,12 @@ export function historyOf(records, name) {
     removed: removed ? { name: removed.old || "", date: removed.date || "",
                          reason: removed.reason || "" } : null,
     sequenceUpdates,
+    /* old_label / new_label: the species or genus before and after a label event
+       (blank for every other event, and absent until the export maps them). */
     events: rows.map((r) => ({ event: r.event, old: r.old, new: r.new, date: r.date || "",
                                reason: r.reason || "", source: r.source || "",
-                               release: r.release || "" }))
+                               release: r.release || "", old_label: r.old_label || "",
+                               new_label: r.new_label || "" }))
   };
 }
 

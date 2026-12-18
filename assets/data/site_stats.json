@@ -1,67 +1,68 @@
 {
-  "release": "2026-09-15",
-  "generated": "2026-09-17T14:09:15Z",
-  "malaviR_bundled": "2026-09-15",
-  "alignment_length_bp": 479,
+  "release": "2026-12-18",
+  "generated": "2026-12-18T13:12:34Z",
+  "malaviR_bundled": "2026-12-18",
+  "alignment_length_bp": 478,
+  "cytb_extended_reads": 45,
   "totals": {
-    "lineages": 5550,
-    "host_records": 18751,
-    "host_species": 2348,
-    "host_genera": 970,
+    "lineages": 5197,
+    "host_records": 18488,
+    "host_species": 2314,
+    "host_genera": 961,
     "host_families": 137,
     "host_orders": 31,
     "countries": 123,
-    "references": 531,
-    "morpho_species": 125,
+    "references": 548,
+    "morpho_species": 127,
     "morpho_links": 260,
-    "vector_records": 610,
-    "vector_species": 97
+    "vector_records": 602,
+    "vector_species": 94
   },
   "genera": [
     {
       "key": "Plasmodium",
-      "lineages": 1660,
-      "records": 7754,
-      "host_species": 1531,
-      "host_genera": 722,
-      "host_families": 116,
+      "lineages": 1566,
+      "records": 7687,
+      "host_species": 1512,
+      "host_genera": 719,
+      "host_families": 117,
       "host_orders": 31,
       "countries": 107,
-      "studies": 408,
+      "studies": 413,
       "map_countries": 107,
       "map_countries_shown": 91,
-      "map_studies": 430,
-      "map_studies_shown": 429
+      "map_studies": 435,
+      "map_studies_shown": 434
     },
     {
       "key": "Haemoproteus",
-      "lineages": 2217,
-      "records": 6802,
-      "host_species": 1511,
-      "host_genera": 704,
-      "host_families": 120,
+      "lineages": 2015,
+      "records": 6623,
+      "host_species": 1464,
+      "host_genera": 688,
+      "host_families": 118,
       "host_orders": 26,
       "countries": 109,
-      "studies": 386,
+      "studies": 389,
       "map_countries": 109,
       "map_countries_shown": 92,
-      "map_studies": 402,
-      "map_studies_shown": 399
+      "map_studies": 405,
+      "map_studies_shown": 402
     },
     {
       "key": "Leucocytozoon",
-      "lineages": 1673,
-      "records": 4195,
-      "host_species": 797,
-      "host_genera": 414,
+      "lineages": 1616,
+      "records": 4178,
+      "host_species": 794,
+      "host_genera": 415,
       "host_families": 93,
       "host_orders": 24,
       "countries": 72,
       "studies": 208,
       "map_countries": 72,
       "map_countries_shown": 67,
-      "map_studies": 217,
-      "map_studies_shown": 217
+      "map_studies": 216,
+      "map_studies_shown": 216
     }
   ],
   "genus_order": ["Plasmodium", "Haemoproteus", "Leucocytozoon"],
@@ -78,7 +79,7 @@
     "Argentina": {
       "P": 6,
       "H": 6,
-      "L": 2
+      "L": 3
     },
     "Armenia": {
       "P": 1,
@@ -137,18 +138,18 @@
       "L": 1
     },
     "Brazil": {
-      "P": 41,
-      "H": 26,
-      "L": 4
+      "P": 45,
+      "H": 28,
+      "L": 5
     },
     "Bulgaria": {
       "P": 12,
       "H": 15,
-      "L": 3
+      "L": 2
     },
     "Cameroon": {
-      "P": 12,
-      "H": 10,
+      "P": 11,
+      "H": 9,
       "L": 4
     },
     "Canada": {
@@ -166,7 +167,7 @@
     "Chile": {
       "P": 11,
       "H": 8,
-      "L": 8
+      "L": 7
     },
     "China": {
       "P": 11,
@@ -187,14 +188,14 @@
       "L": 1
     },
     "Costa Rica": {
-      "P": 3,
+      "P": 2,
       "H": 4,
       "L": 2
     },
     "Czech Republic": {
-      "P": 10,
-      "H": 7,
-      "L": 6
+      "P": 11,
+      "H": 8,
+      "L": 7
     },
     "Denmark": {
       "H": 1
@@ -289,7 +290,7 @@
     },
     "Iran": {
       "P": 1,
-      "H": 2,
+      "H": 3,
       "L": 1
     },
     "Israel": {
@@ -302,10 +303,13 @@
       "H": 9,
       "L": 7
     },
+    "Jamaica": {
+      "H": 1
+    },
     "Japan": {
       "P": 28,
       "H": 18,
-      "L": 12
+      "L": 11
     },
     "Kazakhstan": {
       "P": 1,
@@ -329,8 +333,8 @@
       "H": 2
     },
     "Lithuania": {
-      "P": 16,
-      "H": 19,
+      "P": 15,
+      "H": 18,
       "L": 11
     },
     "Madagascar": {
@@ -440,8 +444,8 @@
       "L": 1
     },
     "Peru": {
-      "P": 10,
-      "H": 14,
+      "P": 9,
+      "H": 13,
       "L": 5
     },
     "Philippines": {
@@ -455,9 +459,9 @@
       "L": 5
     },
     "Portugal": {
-      "P": 12,
+      "P": 14,
       "H": 5,
-      "L": 8
+      "L": 9
     },
     "Réunion": {
       "P": 2,
@@ -513,7 +517,7 @@
     },
     "Spain": {
       "P": 36,
-      "H": 35,
+      "H": 34,
       "L": 21
     },
     "Suriname": {
@@ -539,9 +543,6 @@
       "L": 8
     },
     "The Bahamas": {
-      "H": 1
-    },
-    "Trinidad and Tobago": {
       "H": 1
     },
     "Tunisia": {
@@ -570,7 +571,7 @@
     },
     "United States": {
       "P": 61,
-      "H": 62,
+      "H": 61,
       "L": 45
     },
     "Uruguay": {
@@ -582,7 +583,7 @@
       "H": 2
     },
     "Venezuela": {
-      "P": 4,
+      "P": 3,
       "H": 4,
       "L": 1
     },
@@ -603,28 +604,28 @@
     }
   },
   "countries_unplaced": ["Antigua and Barbuda", "Ascension Island", "Bermuda", "Cape Verde", "Cayman Islands", "Christmas Island", "Comoros", "Dominica", "French Polynesia", "Grenada", "Guadeloupe", "Malta", "Martinique", "Mauritius", "Mayotte", "Montserrat", "Netherlands Antilles", "Northern Mariana Islands", "Réunion", "Saint Lucia", "São Tomé and Príncipe", "Seychelles", "Singapore"],
-  "map_studies": 572,
-  "map_studies_shown": 569,
+  "map_studies": 583,
+  "map_studies_shown": 580,
   "tables": [
     {
       "id": "hosts_and_sites",
       "title": "Hosts and Sites",
       "group": "release",
-      "rows": 18751,
-      "description": "Every record of a lineage found in a host: the host taxonomy, where it was found, prevalence where the study reported it, and the reference."
+      "rows": 18488,
+      "description": "One row for each record of a lineage found in a host, with the host taxonomy, the locality, the prevalence where the study reported it, and the reference."
     },
     {
       "id": "grand_lineage_summary",
       "title": "Grand Lineage Summary",
       "group": "release",
-      "rows": 5551,
+      "rows": 5197,
       "description": "One row per lineage: its GenBank accession, the morphospecies it is linked to if any, and how many host species, genera, families and orders it has been found in."
     },
     {
       "id": "references",
       "title": "Table of References",
       "group": "release",
-      "rows": 531,
+      "rows": 548,
       "description": "Every published paper whose records have been entered into MalAvi."
     },
     {
@@ -638,36 +639,57 @@
       "id": "vector_data",
       "title": "Vector Data",
       "group": "release",
-      "rows": 610,
-      "description": "Lineages detected in arthropod vectors, the detection method, and where."
+      "rows": 602,
+      "description": "Lineages detected in arthropod vectors, with the detection method and the locality."
+    },
+    {
+      "id": "lineage_history",
+      "title": "Lineage History",
+      "group": "release",
+      "rows": 524,
+      "description": "What changed about a lineage and when: a sequence completed under the old name, a rename, a merge into another lineage, a removal, or a change of its species or genus, with the old and new sequence, the old and new species or genus, the accession whose use the change ended, and the reason, so an analysis made on an earlier release can be mapped onto this one."
+    },
+    {
+      "id": "genomic_resources",
+      "title": "Genomic Resources",
+      "group": "release",
+      "rows": 254,
+      "description": "Genomes, transcriptomes and other large sequence records linked to a cyt b lineage: the kind of record, its accession and database, its length, the host it came from, and the study. A record is listed under a lineage when the cytochrome b barcode inside it is that lineage. Two records are listed otherwise, and their notes say how: a mitochondrial record whose barcode differs from its lineage at one position, and a nuclear genome with no cytochrome b sequence, listed under the lineage its authors give."
+    },
+    {
+      "id": "removed_records",
+      "title": "Removed Records",
+      "group": "release",
+      "rows": 649,
+      "description": "Lineages removed from MalAvi and every record that cited them: host records, vector records, alternative names, morphospecies links and genome records, one row each, with the values they had in the main tables (except the notes of a genome record, which are left blank) and the release in which the lineage was removed. The Lineage History has a removed row for each lineage listed here, with the reason."
     },
     {
       "id": "lineage_names",
       "title": "Table of Lineage Names",
       "group": "release",
-      "rows": 3115,
-      "description": "MalAvi lineage names against the names used in the original publications. Derived from the ALT_NAME column of the hosts table."
+      "rows": 3263,
+      "description": "Other names under which a MalAvi lineage has been published or recorded, one row per name, with the reference: the names used in the original publications, and names the curators have kept on record, such as the former name of a lineage merged into another. The reference is blank where no single study used the name."
     },
     {
       "id": "taxonomy",
       "title": "Host taxonomy key",
       "group": "derived",
-      "rows": 2348,
+      "rows": 2314,
       "description": "Every host species in MalAvi matched to the eBird/Clements name and to the tip label used in the clootl phylogeny, with the order and family that follow and how each name was matched. The two names are the same species, but a tree tip can keep an older genus placement, so the columns do not always agree."
     }
   ],
   "taxonomy_source": {
     "clootl_year": 2025,
-    "malaviR_version": "1.3.2"
+    "malaviR_version": "1.4.0"
   },
   "integrity": {
-    "grand_lineage_summary_rows": 5551,
-    "grand_lineage_summary_lineages": 5550,
-    "lineages_on_multiple_rows": ["TUPHI01"],
-    "references_table_rows": 531,
-    "reference_names_in_hosts": 539,
-    "cited_but_not_in_refs": 64,
-    "in_refs_but_never_cited": 56,
+    "grand_lineage_summary_rows": 5197,
+    "grand_lineage_summary_lineages": 5197,
+    "lineages_on_multiple_rows": [],
+    "references_table_rows": 548,
+    "reference_names_in_hosts": 551,
+    "cited_but_not_in_refs": 67,
+    "in_refs_but_never_cited": 64,
     "host_records_missing_ref": 6,
     "host_records_unknown_country": 60,
     "vector_records_unknown_country": 0,
@@ -675,12 +697,8 @@
   },
   "data_issues": [
     {
-      "title": "One lineage listed as more than one morphospecies",
-      "text": "Lineage TUPHI01 is listed as two morphospecies, Haemoproteus minutus and H. asymmetricus"
-    },
-    {
       "title": "Parasite genus contradicts the nearest sequences",
-      "text": "32 lineages are listed under a genus that their sequences contradict: of the sequences within five mismatches of each (over at least 300 compared positions), three quarters or more belong to another genus. Lineages are: ANTHOD01, ANTHOD02, ATLPIL02, COLPAS09, EMGOD01, EMGOD02, FIPAR02, FOGRI01, HORDIP03, ICTGAL04, JUNPHA09, MEAPI16, MELMEL24, MICMIN02, MUSDAU01, MUTSW8, NENOT03, PARUS64, PARVEN01, PARVEN02, PERCAN22, PERCAN31, PETPYR01, POEMON01, POEMON02, POEPAL01, POEPAL02, PYCLEU1, TURALB06, TURGRA02, VIRHUT02, ZOSLAT08."
+      "text": "9 lineages are listed under a genus that their sequences contradict: of the sequences within five mismatches of each (over at least 300 compared positions), three quarters or more belong to another genus. Lineages are: ATLPIL02, COLPAS09, HORDIP03, MELMEL24, MICMIN02, MUTSW8, PERCAN31, PYCLEU1, ZOSLAT08."
     }
   ]
 }

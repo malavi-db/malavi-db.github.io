@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MalAvi: a database of avian haemosporidian lineages</title>
 <meta name="description" content="MalAvi is a database of avian malaria parasites and related
-  haemosporidians (Plasmodium, Haemoproteus, Leucocytozoon), organized around lineages of the
+  haemosporidians (Plasmodium, Haemoproteus, Leucocytozoon), organized by lineages of the
   mitochondrial cytochrome b gene.">
 <link rel="icon" href="assets/img/favicon.ico">
-<link rel="stylesheet" href="assets/css/malavi.css?v=b5950905">
+<link rel="stylesheet" href="assets/css/malavi.css?v=407a8050">
 <!-- Leaflet, for the map page only. Pinned; loaded here rather than lazily so the
      map view can draw the moment it is opened. -->
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"
@@ -37,7 +37,6 @@
       <a href="how-it-works.html">How it works</a>
       <a href="curating.html">Curating</a>
     </nav>
-    <button class="theme-toggle" id="themeBtn" type="button">Dark</button>
   </div>
 </header>
 
@@ -50,17 +49,17 @@
         <span class="chip release"><span class="dot"></span><span class="lbl">Release</span><b data-stat="release"></b></span>
         <h1 class="page display" style="margin-top:20px">A database of avian<br>haemosporidian lineages</h1>
         <p class="lead"><em class="sci">Plasmodium</em>, <em class="sci">Haemoproteus</em> and
-          <em class="sci">Leucocytozoon</em>, organized around lineages of the mitochondrial
-          cytochrome <em>b</em> gene. Every table and the alignment come from the same versioned
-          release.</p>
+          <em class="sci">Leucocytozoon</em>, organized by lineages of the mitochondrial
+          cytochrome <em>b</em> gene. The tables and the alignment on this site all come from one
+          dated release of the database, named at the top of the page.</p>
         <div class="btn-row" style="margin-top:18px">
           <button class="btn big" data-goto="tables">Browse and download the tables</button>
-          <button class="btn big ghost" data-goto="submit">Submit your data</button>
+          <button class="btn big ghost" data-goto="submit">Submit data</button>
         </div>
       </div>
 
       <div>
-        <p class="eyebrow">The release in numbers</p>
+        <p class="eyebrow">Counts in this release</p>
         <div class="stats" id="statStrip"></div>
       </div>
 
@@ -73,7 +72,7 @@
       </div>
 
       <div>
-        <p class="eyebrow">How widely each genus has been sampled</p>
+        <p class="eyebrow">Host taxa recorded per parasite genus</p>
         <p>Host taxa are counted per parasite genus. A host species can carry more than one
           genus, so these do not sum to the totals above.</p>
         <div class="legend" id="rankLegend" style="margin:0 0 16px"></div>
@@ -81,7 +80,7 @@
       </div>
 
       <div>
-        <p class="eyebrow">Where the records come from</p>
+        <p class="eyebrow">Published studies per country</p>
         <p>Number of published studies per country, by parasite genus, counting both host
           records and vector screening. Hover a country for its count.</p>
         <div class="breakout"><div class="maps" id="maps"></div></div>
@@ -98,13 +97,13 @@
 
       <div>
         <p class="eyebrow">Data reports · release <span data-stat="release"></span></p>
-        <p>Each report is generated from a single release and stays fixed to it, so a report
-          you cite remains available.</p>
+        <p>Each report is generated from one release and is kept with that release, so a report
+          cited in a paper can still be found after later releases.</p>
         <div class="files" data-reports style="margin-top:12px"></div>
       </div>
 
       <div class="card">
-        <h3>Errors in the database?</h3>
+        <h3>Reporting an error</h3>
         <div class="btn-row" style="margin-top:14px">
           <a class="btn" href="mailto:malaviadmin@gmail.com?subject=MalAvi">Email the curators</a>
           <span style="font-size:13px;color:var(--ink-3)" class="mono">malaviadmin@gmail.com</span>
@@ -119,14 +118,20 @@
     <div class="stack">
       <div id="tablesIndex">
         <h2 class="section-title display">Tables</h2>
-        <p class="lead">Open a table to search it here, or download it whole. These come
-          from release <span data-stat="release"></span>.</p>
+        <p class="lead">Each table can be searched on this page or downloaded as a file. All of the
+          tables come from release <span data-stat="release"></span>.</p>
         <div class="tindex" id="tindex" style="margin-top:20px"></div>
         <!-- The alignment and the archive belong with the tables above: they are
              the release too, and the archive holds exactly those tables. -->
         <div class="files" style="margin-top:18px">
-          <a id="dlAlignment" download><span class="nm">Alignment</span><span class="ds"><span data-stat="alnlen"></span> bp cytochrome <em>b</em>, all lineages, aligned.</span><span class="fm">FASTA</span></a>
-          <a id="dlEverything" download><span class="nm">Everything</span><span class="ds">Every table above plus the alignment, as one archive.</span><span class="fm">ZIP</span></a>
+          <a id="dlAlignment" download><span class="nm">Alignment</span><span class="ds">The cytochrome <em>b</em> barcode alignment: every lineage in the release, <span data-stat="alnlen"></span> positions.</span><span class="fm">FASTA</span></a>
+          <!-- Shown only when the release carries longer reads (site_stats.json
+               cytb_extended_reads > 0); hidden by malavi.js otherwise. -->
+          <a id="dlExtended" download hidden><span class="nm">Longer cytochrome <em>b</em> reads</span><span class="ds">Cytb reads that include more than the standard barcode and are not in GenBank. Each of these can be found in the Genomic Resources table.</span><span class="fm">FASTA</span></a>
+          <a id="dlEverything" download><span class="nm">Everything</span><span class="ds">All of the tables and sequences above in one ZIP archive.</span><span class="fm">ZIP</span></a>
+          <!-- The one previous release kept online, as its zip only (A24). Filled in
+               and shown by malavi.js from assets/data/downloads.json. -->
+          <a id="dlPrevious" download hidden><span class="nm">Previous release</span><span class="ds">Release <span id="dlPreviousDate"></span>: its tables and alignment in one ZIP archive.</span><span class="fm">ZIP</span></a>
         </div>
 
         <!-- Tables built on top of MalAvi rather than taken from it. Kept below
@@ -183,8 +188,8 @@
     <div class="stack">
 
       <div>
-        <h1 class="page display">Submit your data</h1>
-        <p class="lead">MalAvi is built from data contributed by researchers.</p>
+        <h1 class="page display">Submit data</h1>
+        <p class="lead">The records in MalAvi come from the published literature and from data that researchers submit.</p>
         <div class="btn-row" style="margin-top:20px">
           <a class="btn big" href="https://docs.google.com/forms/d/e/1FAIpQLSerNc5iuTRXGEpdT-qjtw5u-7AMtCyMXeRGaf9-jdC894bZ1g/viewform" target="_blank" rel="noopener">Open the submission form</a>
           <a class="btn big ghost" href="#" data-goto-el="checker">Check a sequence first</a>
@@ -194,7 +199,7 @@
           because it accepts file uploads. If you do not have one, or Google is not
           available where you are, send the template and the PDF to
           <a class="mono" href="mailto:malaviadmin@gmail.com?subject=MalAvi%20submission">malaviadmin@gmail.com</a>
-          instead. Email is just as welcome as the form.
+          instead. Submissions sent by email are screened and reviewed in the same way as those sent through the form.
         </p>
       </div>
 
@@ -217,9 +222,10 @@
         <div class="step">
           <div class="num display">1</div>
           <h3>Before you publish</h3>
-          <p>Send your new lineage names and their sequences. They are checked, and you are
-            told of any changes — so the same names end up in your paper, in GenBank and in
-            MalAvi. Send the accession numbers once you have deposited.</p>
+          <p>Send the names you propose for new lineages together with their sequences. The
+            curators check them and write to you if a name has to change, so that the names in
+            your paper, in GenBank and in MalAvi agree. Send the GenBank accession numbers once
+            the sequences are deposited.</p>
           <p class="fine">The new review process for MalAvi is still being perfected; in the
             short term, processing of submissions will likely take a little longer than
             usual.</p>
@@ -227,17 +233,18 @@
         <div class="step">
           <div class="num display">2</div>
           <h3>When it is accepted</h3>
-          <p>Send the records: which lineage, in which host, where, and how many were tested.
-            Plus the paper and its supplementary files if you can. A curator adds them, resolves
-            any questions with you by email, and they appear in the next release.</p>
+          <p>Send the host records (lineage, host species, locality, numbers tested and found
+            infected). Include the paper and its supplementary files if you can. A curator will
+            enter the records and write to you if anything needs clarifying. Then the records
+            will appear in the next release.</p>
         </div>
       </div>
 
       <div>
         <h3>What to send</h3>
         <div class="files" style="margin-top:12px">
-          <a href="assets/downloads/ImportMalavi_Template_2026-10.xlsx" download><span class="nm">Submission template</span><span class="ds">One workbook covers both stages. Fill the green columns.</span><span class="fm">XLSX</span></a>
-          <a href="assets/downloads/Gupta_ImportMalavi_Example.xlsx" download><span class="nm">Worked example</span><span class="ds">A real filled submission from Gupta et al. 2019: 47 lineages, 28 hosts, 13 sites.</span><span class="fm">XLSX</span></a>
+          <a href="assets/downloads/ImportMalavi_Template_2026-10.xlsx" download><span class="nm">Submission template</span><span class="ds">The Excel workbook used for both stages. The green columns are the ones you fill in.</span><span class="fm">XLSX</span></a>
+          <a href="assets/downloads/Gupta_ImportMalavi_Example.xlsx" download><span class="nm">Worked example</span><span class="ds">A filled-in workbook from Gupta et al. 2019, with 47 lineages, 28 hosts and 13 sites, provided as an example.</span><span class="fm">XLSX</span></a>
         </div>
         <p style="margin-top:14px;font-size:13.5px">
           The paper and its supplementary files are welcome too, and go through the same form.
@@ -253,7 +260,7 @@
       </div>
 
       <div>
-        <h3>The detail, if you want it</h3>
+        <h3>Details</h3>
         <details class="more">
           <summary>Stage 1: naming new lineages</summary>
           <div class="body">
@@ -310,8 +317,8 @@
                 <span class="mono">Gupta et al. 2019</span>.</dd>
               <dt>Prevalence</dt><dd>Number found and number tested, where your study reports
                 them. Found must not exceed tested.</dd>
-              <dt>Minimum length</dt><dd>470 bp of unambiguous sequence within the 479 bp window.
-                If your sequences are shorter than 470 bp, please
+              <dt>Minimum length</dt><dd>477 bp of unambiguous sequence within the 479 bp window.
+                If your sequences are shorter than 477 bp, please
                 <a href="mailto:malaviadmin@gmail.com?subject=MalAvi%20submission">email the
                 curators</a> before submitting.</dd>
             </dl>
@@ -334,12 +341,13 @@
 
       <div id="checker">
         <h2 class="section-title display">Check a sequence</h2>
-        <p>One sequence at a time. Paste it plain or with a Fasta header. This
-          tells you whether it is already in MalAvi, which genus it looks like, and whether it
-          is long enough to be named as new. It also runs the quality checks a curator would:
-          how much of the barcode region you have, whether it reads through in frame, and
-          whether any base sits where no other lineage has one. If it does look new, it will
-          help you work out the name.</p>
+        <p>Paste one sequence, with or without a FASTA header. The page reports whether the
+          sequence is already in MalAvi, which parasite genus it is likely to be, and whether it
+          can be named as a new lineage. It also runs the standard checks that we run on all
+          submissions (e.g., how much of the barcode region the sequence covers, whether it
+          translates without a stop codon, whether any bases are very rare at a particular
+          position, etc.). If the sequence looks like a new lineage, use the name checker below
+          to make sure you get an appropriate name.</p>
         <div class="card" style="margin-top:16px">
           <div class="lookup-box">
             <label class="eyebrow" for="seq-check">Your sequence</label>
@@ -355,7 +363,7 @@
         </div>
 
         <div class="pull" style="margin-top:16px">
-          <p>A curator confirms every new lineage and its name.</p>
+          <p>Every new lineage and its name are confirmed by a curator before they are added to the database.</p>
         </div>
       </div>
 
@@ -364,9 +372,9 @@
            again to find out which numbers are free. -->
       <div id="namecheck">
         <h2 class="section-title display">Check a name</h2>
-        <p>No sequence needed. Give the host species your new lineage came from and this shows
-          which numbers its acronym has already used — both in the release and in submissions
-          that are still in the queue.</p>
+        <p>This check does not need a sequence. Enter the host species the new lineage was found
+          in, and the page lists the numbers already used with that host's acronym, in the
+          current release and in submissions still in the queue.</p>
         <div class="card" style="margin-top:16px">
           <div class="lookup-box">
             <label class="eyebrow" for="name-host">Host species</label>
@@ -374,7 +382,7 @@
               <input id="name-host" type="text" spellcheck="false" autocomplete="off"
                 placeholder="Turdus migratorius">
               <button class="btn" type="button" data-name-suggest="name-host"
-                data-out="name-out">Show me what is free</button>
+                data-out="name-out">Show the numbers in use</button>
               <span style="font-size:12.5px;color:var(--ink-3)">Runs in your browser. Nothing is uploaded.</span>
             </div>
           </div>
@@ -407,24 +415,24 @@
   <section class="view" id="view-toolkit">
     <div class="stack">
       <div>
-        <h1 class="page display">The MalAvi toolkit</h1>
-        <p class="lead">Software and reports built around the database.</p>
+        <h1 class="page display">Software and reports</h1>
+        <p class="lead">Software written for working with the database, and the reports that are generated with each release.</p>
       </div>
 
       <div>
         <p class="eyebrow">R packages</p>
         <div class="files">
-          <a href="https://github.com/vincenzoaellis/malaviR" target="_blank" rel="noopener"><span class="nm">malaviR</span><span class="ds">Every table and the alignment, straight into R. Host-name reconciliation, lineage QC, synonymy and ambiguous-pair reports.</span><span class="fm">R</span></a>
-          <a class="wip"><span class="nm">malaviTree <span class="badge-wip">In development</span></span><span class="ds">Phylogenetics for MalAvi lineages: alignment handling, tree building and comparison. Not yet released.</span><span class="fm">R</span></a>
+          <a href="https://github.com/vincenzoaellis/malaviR" target="_blank" rel="noopener"><span class="nm">malaviR</span><span class="ds">An R package that loads the MalAvi tables and the cytochrome b alignment from the current release. It has functions for matching host names to their eBird taxonomy, checking sequences against the database, and listing lineages that share a haplotype, etc.</span><span class="fm">R</span></a>
+          <a class="wip"><span class="nm">malaviTree <span class="badge-wip">In development</span></span><span class="ds">An R package (still being developed) for building and comparing phylogenies of MalAvi lineages. Not yet released.</span><span class="fm">R</span></a>
         </div>
       </div>
 
       <div>
         <p class="eyebrow">Apps</p>
         <div class="files">
-          <a href="sequence-match.html" target="_blank" rel="noopener"><span class="nm">MalAvi BLAST</span><span class="ds">Paste a cytochrome b sequence and it is compared to every lineage in the current release: ranked hits, percent identity, and the alignment against each one. Replaces the shiny BLAST app (and is not NCBI BLAST). Runs in your browser.</span><span class="fm">Page</span></a>
-          <a href="#" data-goto-el="checker"><span class="nm">Sequence checker</span><span class="ds">Is this sequence already a MalAvi lineage? Runs the quality checks too — barcode coverage, reading frame, bases seen at no other lineage — in your browser, one sequence at a time.</span><span class="fm">Page</span></a>
-          <a href="#" data-goto-el="namecheck"><span class="nm">Lineage name checker</span><span class="ds">What should a new lineage be called? Builds the acronym from the host species, checks the name against every bird in the eBird/Clements checklist and every lineage name in the release, and shows which numbers are already taken or claimed by a submission in the queue.</span><span class="fm">Page</span></a>
+          <a href="sequence-match.html" target="_blank" rel="noopener"><span class="nm">MalAvi BLAST</span><span class="ds">Compares a cytochrome b sequence that you paste with every lineage in the current release. It then lists the closest ones with their percent identity and provides the alignment. It replaces the old Shiny app of the same name. Note that this is not the NCBI BLAST tool, but it gives mostly similar output. The analysis runs in your browser (via JavaScript), so you are not uploading your sequences anywhere.</span><span class="fm">Page</span></a>
+          <a href="#" data-goto-el="checker"><span class="nm">Sequence checker</span><span class="ds">Tells you whether a sequence is already a MalAvi lineage, and if not, whether it can be named as a new lineage following the current database rules. It also reports how much of the barcode region the sequence covers and other stats. You run this one sequence at a time and the analysis is done in your browser (JavaScript) so you are not uploading your sequence anywhere.</span><span class="fm">Page</span></a>
+          <a href="#" data-goto-el="namecheck"><span class="nm">Lineage name checker</span><span class="ds">Builds the lineage acronym from a host species name following database conventions. It also checks the host name against the eBird/Clements checklist and shows which numbers for that acronym are already used or reserved by a submission in the queue.</span><span class="fm">Page</span></a>
         </div>
       </div>
 
@@ -439,10 +447,11 @@
   <section class="view" id="view-map">
     <div class="stack">
       <div>
-        <h1 class="page display">Where the records come from</h1>
-        <p class="lead">Every sampling site with coordinates in the database. Choose a host
-          species, a parasite genus, or both, and the map shows the sites where records match;
-          each point opens to the lineages, studies and prevalence reported there.</p>
+        <h1 class="page display">Sampling sites</h1>
+        <p class="lead">The map shows every sampling site in the database that has coordinates.
+          Choose a host species, a parasite genus, or both, to show only the sites with matching
+          records. Clicking a point lists the lineages, the studies and the prevalence reported
+          at that site.</p>
       </div>
 
       <div class="mapctl" id="mapControls">
@@ -475,9 +484,9 @@
     <div class="stack">
       <div>
         <h1 class="page display">The queue</h1>
-        <p class="lead">Every submission is reviewed by a curator before anything enters the
-          database. This page shows the current status of submissions. If one has been waiting
-          longer than expected, please contact the curators.</p>
+        <p class="lead">This page shows the status of submissions under review. Every submission is
+          reviewed by a curator before being added to the database. If your review is taking
+          longer than expected, please write to the curators.</p>
       </div>
 
       <div class="status-track" id="queueTrack"></div>
@@ -501,7 +510,7 @@
         <h1 class="page display" style="margin-top:14px">About MalAvi</h1>
         <p class="lead">A database of avian malaria parasites and related haemosporidians
           (<em class="sci">Plasmodium</em>, <em class="sci">Haemoproteus</em> and
-          <em class="sci">Leucocytozoon</em>), organized around lineages of the mitochondrial
+          <em class="sci">Leucocytozoon</em>), organized by lineages of the mitochondrial
           cytochrome <em>b</em> gene.</p>
       </div>
 
@@ -526,15 +535,15 @@
       </div>
 
       <div class="card">
-        <h3>Found an error?</h3>
+        <h3>Reporting an error</h3>
         <p>Corrections to any record are welcome. Email the curators with the lineage, host or
           reference concerned.</p>
         <div class="btn-row" style="margin-top:14px">
-          <a class="btn" href="mailto:malaviadmin@gmail.com?subject=MalAvi%20correction">Report it to the curators</a>
+          <a class="btn" href="mailto:malaviadmin@gmail.com?subject=MalAvi%20correction">Email the curators</a>
           <span style="font-size:13px;color:var(--ink-3)" class="mono">malaviadmin@gmail.com</span>
         </div>
 
-        <h3 style="margin-top:26px">Know of a study we missed?</h3>
+        <h3 style="margin-top:26px">Papers we missed and are not included in the database</h3>
         <p>Send the paper and its supplementary materials through the data submission form. If
           you fill out the template, even better. But if you don't have time, we will extract
           the data from the documents you send.</p>
@@ -548,8 +557,8 @@
         <p>MalAvi is curated by the people below. Curators review incoming data submissions
           and add data from papers they find; the role is an editorial appointment and is
           listed here so it can be cited on a CV.</p>
-        <p>Listing recognizes sustained work, and curators remain listed for as long as they
-          are active.</p>
+        <p>Curators are listed here in recognition of sustained work on the database, and they remain
+          listed for as long as they are active.</p>
 
         <div class="board-group" style="margin-top:18px">
           <h3>Curators</h3>
@@ -606,8 +615,9 @@
 
       <div>
         <h3>Citing MalAvi</h3>
-        <p>Please cite the database paper, and the release you used. Each release is versioned
-          so your analysis stays reproducible.</p>
+        <p>Please cite the database paper below, and give the date of the release you used. We
+          are keeping a record of each release so that an analysis can be repeated using the
+          release that it was intended for.</p>
         <p class="mono" style="font-size:13px;background:var(--surface-2);padding:13px 15px;border-radius:var(--radius);max-width:none">
           Bensch S, Hellgren O, Pérez-Tris J (2009). MalAvi: a public database of malaria
           parasites and related haemosporidians in avian hosts based on mitochondrial cytochrome
@@ -640,6 +650,6 @@
     <a href="mailto:malaviadmin@gmail.com?subject=MalAvi">Contact the curators</a>
   </div>
 </footer>
-<script type="module" src="assets/js/malavi.js?v=76255207"></script>
+<script type="module" src="assets/js/malavi.js?v=44dc6aad"></script>
 </body>
 </html>

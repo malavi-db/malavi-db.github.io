@@ -263,6 +263,140 @@ export function flagButtons(flag) {
   };
 }
 
+/* The note at the top of a card's "Lead actions" block. */
+export const LEAD_ACTIONS_NOTE =
+  "For lead curators. Each link opens the verdict form with this submission, its " +
+  "revision and the decision filled in. The decision is applied at the next intake " +
+  "cycle (up to six hours), and only if the submission is still at this revision and " +
+  "has no flag other than those shown here. From anyone but a lead curator it is " +
+  "refused. No email is sent, except to a curator whose flag is cleared, once the " +
+  "decision has been applied. The decision appears under \"Recent decisions\".";
+
+/**
+ * The "Lead actions" of a row, as [{ action, label, hint, url }].
+ *
+ * The builder writes `lead_actions` only when the form's "Lead decision" page is
+ * configured (status_board.py _lead_actions); an older file, or a card with
+ * nothing to offer, has none, and this returns []. The words are here; the link
+ * comes from the decrypted file and is kept only if safeLink accepts it, so an
+ * action whose link is missing or not a Google Forms link is left out.
+ *
+ *   accept  the lead's own approval, or one a curator gave by email (chosen on
+ *           the form), with the flags shown cleared in the same step;
+ *   clear   the flags shown, and nothing else;
+ *   ask     "Waiting on the submitter". The builder does not offer it on an
+ *           accepted submission.
+ */
+export function leadActions(row) {
+  const listed = (row && Array.isArray(row.lead_actions)) ? row.lead_actions : [];
+  const out = [];
+  for (const item of listed) {
+    const url = safeLink(item && item.link);
+    if (!url) continue;
+    const flags = Array.isArray(item.flags) ? item.flags.map(String) : [];
+    const named = joinNames(flags);
+    if (item.action === "accept") {
+      out.push({
+        action: "accept",
+        label: flags.length ? `Accept and clear ${named}` : "Accept",
+        hint: "Records your own approval, or one a curator gave by email: choose the " +
+          "curator on the form. Type the evidence line (whose email, the date, the subject)." +
+          (flags.length
+            ? ` ${named} ${flags.length === 1 ? "is" : "are"} cleared in the same step: ` +
+              "check who was consulted and give the date."
+            : ""),
+        url
+      });
+    } else if (item.action === "clear" && flags.length) {
+      out.push({
+        action: "clear",
+        label: `Clear ${named}`,
+        hint: "Clears the flags shown and nothing else. Check who was consulted, give " +
+          "the date and type the evidence line.",
+        url
+      });
+    } else if (item.action === "ask") {
+      out.push({
+        action: "ask",
+        label: "Waiting on the submitter",
+        hint: "Records that a question was put to the submitter; type what was asked. " +
+          "Nothing is sent: write to the submitter yourself. The wait ends when a revised " +
+          "workbook is uploaded and cannot otherwise be undone from the board. The " +
+          "submitter is reminded automatically after 14 and 30 days.",
+        url
+      });
+    }
+  }
+  return out;
+}
+
+/* The note above the "Recent decisions" list (2026-11-22). */
+export const RECENT_DECISIONS_NOTE =
+  "The latest decisions recorded in the review ledger on any submission, newest first, " +
+  "whatever route they came by: the verdict form, a lead decision from this board, or " +
+  "the maintainer's command line. A lead's acceptance is not emailed to the curators; " +
+  "it is listed here.";
+
+/**
+ * One item of the board's `recent` list as a sentence, or "" for an item this
+ * page does not know how to say (a newer builder's action, a damaged item).
+ *
+ * The builder (status_board.py _recent_decisions) writes a short action code and
+ * the curators' names; the words are made here, like every other sentence on
+ * the board:
+ *
+ *   accepted / flagged / rejected   "Ben Second accepted MALAVI-SUB-...-000002."
+ *   withdrew                        "... withdrew flag V1 on ...", naming the
+ *                                   flag's owner when it was not the actor
+ *   cleared                         "Ada Lead cleared Ben Second's flag V1 on ..."
+ *   waiting                         "... marked ... as waiting on the submitter."
+ *
+ * `entered_by` adds "(entered by Ada Lead)", `board` adds "from the board".
+ */
+export function decisionWords(item) {
+  const d = item || {};
+  const by = d.by || "A curator";
+  const id = d.submission || "a submission";
+  let text;
+  switch (d.action) {
+    case "accepted":
+    case "flagged":
+    case "rejected":
+      text = `${by} ${d.action} ${id}`;
+      break;
+    case "withdrew":
+      text = (d.flag_by && d.flag_by !== by)
+        ? `${by} withdrew ${d.flag_by}'s flag ${d.flag || ""} on ${id}`
+        : `${by} withdrew flag ${d.flag || ""} on ${id}`;
+      break;
+    case "cleared":
+      text = d.flag_by
+        ? `${by} cleared ${d.flag_by}'s flag ${d.flag || ""} on ${id}`
+        : `${by} cleared flag ${d.flag || ""} on ${id}`;
+      break;
+    case "waiting":
+      text = `${by} marked ${id} as waiting on the submitter`;
+      break;
+    default:
+      return "";
+  }
+  const extras = [];
+  if (d.entered_by) extras.push(`entered by ${d.entered_by}`);
+  if (d.board) extras.push("from the board");
+  return text.replace(/\s+/g, " ").trim() + (extras.length ? ` (${extras.join(", ")})` : "") + ".";
+}
+
+/** The board's `recent` list, each item with its sentence; [] for an older file. */
+export function recentDecisions(board) {
+  const listed = (board && Array.isArray(board.recent)) ? board.recent : [];
+  const out = [];
+  for (const item of listed) {
+    const text = decisionWords(item);
+    if (text) out.push({ at: item.at, text });
+  }
+  return out;
+}
+
 /** One verdict as a phrase: "V1 flagged by A Curator, 2026-10-01". */
 export function verdictWords(verdict) {
   const base = `${verdict.id} ${verdict.verdict} by ${verdict.curator}, ${dayOf(verdict.at)}`;

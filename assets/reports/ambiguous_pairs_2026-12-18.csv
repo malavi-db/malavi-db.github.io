@@ -1,0 +1,16 @@
+"lineage_a","lineage_b","genus_a","genus_b","same_genus","n_comparable","a_private","b_private"
+"H_CARCAR53","H_DENPET01","Haemoproteus","Haemoproteus",TRUE,251,193,34
+"H_CARCAR54","H_DENPET01","Haemoproteus","Haemoproteus",TRUE,251,193,34
+"H_DENCOR01_Haemoproteus_coatneyi","H_MELGEO01","Haemoproteus","Haemoproteus",TRUE,151,209,118
+"H_DENPET01","H_PERCAN18","Haemoproteus","Haemoproteus",TRUE,284,1,192
+"H_GYMSAL01","H_ZONALB01_Haemoproteus_fringillae","Haemoproteus","Haemoproteus",TRUE,359,118,1
+"H_GYMSAL02","H_ZONALB01_Haemoproteus_fringillae","Haemoproteus","Haemoproteus",TRUE,359,118,1
+"H_LEPPLU01","H_MICRO02_Haemoproteus_multipigmentatus","Haemoproteus","Haemoproteus",TRUE,335,142,1
+"H_LEPPLU01","H_ZEGAL04","Haemoproteus","Haemoproteus",TRUE,345,132,1
+"H_MELGEO01","H_SETAUD02","Haemoproteus","Haemoproteus",TRUE,240,29,180
+"H_MELGEO01","H_SETAUD09","Haemoproteus","Haemoproteus",TRUE,240,29,180
+"H_ZONALB01_Haemoproteus_fringillae","H_ZONALB15","Haemoproteus","Haemoproteus",TRUE,359,1,118
+"P_ALMOR02","P_PORUF03","Plasmodium","Plasmodium",TRUE,441,31,5
+"P_DIGCYA02","P_TUMIG05","Plasmodium","Plasmodium",TRUE,355,101,12
+"P_HYLLEU02","P_SEIAUR02","Plasmodium","Plasmodium",TRUE,366,111,1
+"P_ICTCHR03","P_SEIAUR02","Plasmodium","Plasmodium",TRUE,366,111,1

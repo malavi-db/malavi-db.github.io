@@ -34,10 +34,20 @@
  * the real release. See tests/test_sequence_check.mjs.
  * ============================================================================= */
 
-/* The MalAvi barcode window. Reference sequences are all stored at exactly this
-   length; `min_length` is the shortest unambiguous run we will name from. Both
-   are carried in the index payload (from config/project.yml) rather than being
-   written here, so the stated rule and the applied rule cannot drift apart. */
+/* The MalAvi barcode window. Every reference is stored in the 479-column FRAME
+   (cytochrome b positions 235-713); the WINDOW is the frame columns that count:
+   compared, counted toward the minimum for a new lineage, and shown to people.
+   Through the 2026-09-15 release the window is the whole frame; from the next
+   edition it is frame columns 2-479, shown as positions 1-478. Which one is in
+   force, and the minimums, come from the index payload through
+   barcode-window.mjs (the twin of curation's barcode_window.py) rather than
+   being written here, so the stated rule and the applied rule cannot drift
+   apart. A payload without `window_first` is window 1, so the 2026-09-15
+   payload gives exactly the answers it always gave
+   (tests/test_window_identity.mjs). Placement, the reading frame and the site
+   profile stay in frame columns; only counts, comparisons and the positions
+   shown are confined to the window. */
+import { windowFromPayload, DEFAULT_MIN_POSITIONS_NEW_LINEAGE } from "./barcode-window.mjs";
 
 /* ---- IUPAC nucleotide codes ------------------------------------------------
    Each code maps to the set of concrete bases it can stand for. Two positions
@@ -287,8 +297,9 @@ const EXACT_MATCH_CORROBORATION = K;
    Only query-side seeding changed; the reference index is built as before. */
 
 /* ---- THE SITE PROFILE -------------------------------------------------------
-   Every reference is stored padded to exactly the 479 bp alignment window, so
-   column c of one sequence is homologous to column c of every other. That makes
+   Every reference is held padded to exactly the 479-column frame (a 478-wide
+   window-2 payload is re-embedded by barcode-window.mjs), so column c of one
+   sequence is homologous to column c of every other. That makes
    a per-column tally of the bases MalAvi has ever seen possible, and the tally
    is what lets the checker say something a plain nearest-neighbour comparison
    cannot: "the base you have here has never been seen at this position in any
@@ -309,7 +320,9 @@ const EXACT_MATCH_CORROBORATION = K;
    in reference/cytb_primer_frame_reference/), and "never seen before" means
    very little where most lineages have nothing recorded at all. The 50%
    threshold is the same one malaviR's lineage_screen() uses, and in this
-   release it excludes column 1 and nothing else. */
+   release it excludes column 1 and nothing else. From window 2 on, column 1 is
+   outside the window and is excluded for that reason before coverage is
+   looked at (siteBaseCount). */
 const MIN_SITE_COVERAGE = 0.5;
 
 /* ---- HOW MUCH OVERLAP AN EXACT MATCH NEEDS ----------------------------------
@@ -329,6 +342,91 @@ const MIN_SITE_COVERAGE = 0.5;
    long enough to trust. */
 export const MIN_INFORMATIVE_FOR_IDENTITY = 300;
 
+/* ---- HOW MANY WINDOW POSITIONS A NEW LINEAGE NEEDS ---------------------------
+   The curators' rule, voted at the meeting of 2026-11-05 and amended on
+   2026-11-06: a NEW lineage needs at least 477 positions of the MalAvi barcode
+   window read (of 479 through the 2026-09-15 release, of 478 from the next
+   edition). "Read" means a single definite base (A, C, G or
+   T) at a position INSIDE the window; ambiguity codes, gaps and bases that lie
+   outside the window do not count.
+
+   The rule applies to new lineages only. A short sequence that matches a known
+   lineage is still reported as that lineage (subject to
+   MIN_INFORMATIVE_FOR_IDENTITY above); nothing here changes that.
+
+   The number itself comes from the payload (`min_length`, written from
+   config/project.yml alignment.min_unambiguous_bp) through barcode-window.mjs,
+   and lives on the index as index.window.minimum. This constant is what is
+   used when a payload does not state one; every payload since 2026-11-13
+   states 477. checkSequence() reads the minimum through
+   minPositionsForNewLineage() and never hard-codes it, and the text shown on
+   the page is built from the same value. */
+export const MIN_POSITIONS_NEW_LINEAGE = DEFAULT_MIN_POSITIONS_NEW_LINEAGE;
+
+/* The Leucocytozoon minimum (rule B) when a payload does not state one: equal
+   to the general minimum, i.e. no relaxation.
+
+   The curators voted (closed 2026-11-06; decision D1 of 2026-11-24) to accept
+   476 for a Leucocytozoon read that lacks exactly the last two window
+   positions, for the 478 bp barcode: the standard Leucocytozoon inner primers
+   give a barcode that ends two positions before the window does (see
+   reference/cytb_primer_frame_reference/). The 476 arrives with the window-2
+   payload as `min_length_leucocytozoon`, and minPositionsForNewLineage()
+   applies it only at window 2 (index.window.leucocytozoonRuleActive): the rule
+   was proposed for the 478 bp barcode and is tied to it. */
+export const MIN_POSITIONS_NEW_LINEAGE_LEUCOCYTOZOON = MIN_POSITIONS_NEW_LINEAGE;
+
+/**
+ * Which window positions (1-based FRAME columns) the submission reads with a
+ * single definite base.
+ *
+ * `placement` is the result of placeInWindow(). Returned as a Set of frame
+ * columns so that the caller can both count them (the number the curators'
+ * minimum is compared with) and ask about particular columns (the
+ * Leucocytozoon case asks about frame columns 478 and 479). A Set also means a
+ * column can never be counted twice. At window 2, frame column 1 is outside
+ * the window and is never in the Set.
+ */
+export function windowPositionsRead(index, placement) {
+  const read = new Set();
+  const { oriented, columns } = placement;
+  for (let i = 0; i < oriented.length; i++) {
+    const column = columns[i];
+    // Bases outside the barcode window play no part in naming a lineage.
+    if (!index.window.inWindow(column)) continue;
+    // Only A, C, G and T count as read; an ambiguity code does not.
+    if (BASE_INDEX[oriented[i]] !== undefined) read.add(column);
+  }
+  return read;
+}
+
+/**
+ * The minimum number of window positions that must be read before a sequence
+ * that differs from every lineage can be put forward as a new lineage.
+ *
+ * `genera` is the genus list of the closest match (the only evidence of genus
+ * a sequence gives). `readColumns` is the Set from windowPositionsRead().
+ *
+ * The Leucocytozoon minimum (rule B) is used only when all three hold:
+ *   - the window is the 478 bp barcode (window 2); at window 1 the rule is not
+ *     in force and the general minimum applies to every read;
+ *   - every genus of the closest match is Leucocytozoon;
+ *   - the read lacks EXACTLY the last two window positions (frame columns 478
+ *     and 479, named, not counted: index.window.lacksExactlyLastTwo), so a
+ *     read that also misses an internal base is held to the general minimum.
+ * Otherwise the general minimum (477) applies.
+ */
+export function minPositionsForNewLineage(index, genera, readColumns) {
+  const window = index.window;
+  if (!window.leucocytozoonRuleActive) return window.minimum;
+  const onlyLeucocytozoon =
+    genera.length > 0 && genera.every((genus) => genus === "Leucocytozoon");
+  if (onlyLeucocytozoon && window.lacksExactlyLastTwo(readColumns)) {
+    return window.minimumLeucocytozoon;
+  }
+  return window.minimum;
+}
+
 const BASE_INDEX = { A: 0, C: 1, G: 2, T: 3 };
 
 /* ---- READING FRAME AND STOP CODONS -----------------------------------------
@@ -347,12 +445,25 @@ const BASE_INDEX = { A: 0, C: 1, G: 2, T: 3 };
 const STOP_CODONS = new Set(["TAA", "TAG"]);
 
 export function buildIndex(payload) {
+  /* The window in force (barcode-window.mjs): window_first absent = 1. An
+     inconsistent payload throws here, and the page says the index did not
+     load, rather than reading columns it cannot trust. */
+  const window = windowFromPayload(payload);
+
   const entries = payload.entries.map((e) => {
+    /* Every stored sequence is held in frame columns with the columns outside
+       the window blanked to gaps (window.toFrame). At window 1 that changes
+       nothing. At window 2 a 478-wide sequence is re-embedded with one gap in
+       front, so placement and the reading frame keep their frame columns, and
+       because frame column 1 is then a gap on every reference it takes no part
+       in any comparison, identity, distance or count. */
+    const seq = window.toFrame(e.seq);
     // Gaps are alignment padding, not biology. Comparison happens on the
     // ungapped string, with the gapped original kept for display.
-    const ungapped = e.seq.replace(/-/g, "");
+    const ungapped = seq.replace(/-/g, "");
     return {
       ...e,
+      seq,
       ungapped,
       /* Whether this reference carries an ambiguity code, computed once here so
          the exact scan can route each reference to the right comparison: 191 of
@@ -379,14 +490,19 @@ export function buildIndex(payload) {
     }
   });
 
-  /* Per-column base counts over the whole release. See THE SITE PROFILE. */
-  const windowLength = payload.window_length;
-  const siteCounts = new Int32Array(windowLength * 4); // A, C, G, T per column
-  const siteCoverage = new Int32Array(windowLength);   // lineages with a base there
+  /* Per-column base counts over the whole release. See THE SITE PROFILE.
+     Indexed by FRAME column (column c at slot c - 1), so the profile and the
+     placement speak the same coordinates at either window; a column outside
+     the window holds only gaps after toFrame() and so stays at zero. At
+     window 1 the frame and the window are the same 479 columns. */
+  const windowLength = window.width;
+  const frameLength = window.frameWidth;
+  const siteCounts = new Int32Array(frameLength * 4); // A, C, G, T per column
+  const siteCoverage = new Int32Array(frameLength);   // lineages with a base there
   for (const entry of entries) {
     const weight = entry.names.length;
     const gapped = entry.seq;
-    const columns = Math.min(gapped.length, windowLength);
+    const columns = Math.min(gapped.length, frameLength);
     for (let column = 0; column < columns; column++) {
       // Gaps and ambiguity codes are not evidence that a base was observed, so
       // they contribute to neither the counts nor the coverage.
@@ -404,7 +520,16 @@ export function buildIndex(payload) {
   return {
     entries,
     kmers,
+    /* The window object (barcode-window.mjs): inWindow, barcodePosition,
+       positionLabel, the minimums. Everything below that is about the window
+       asks it. */
+    window,
+    // The window's WIDTH: 479 at window 1, 478 at window 2. Every width shown
+    // on a page is this number.
     windowLength,
+    // The frame's width, 479 at either window: what placement and the site
+    // profile are indexed by.
+    frameLength,
     minLength: payload.min_length,
     release: payload.release,
     nLineages: payload.n_lineages,
@@ -415,7 +540,7 @@ export function buildIndex(payload) {
 }
 
 /**
- * How many lineages carry `base` at 1-based alignment column `column`?
+ * How many lineages carry `base` at 1-based FRAME column `column`?
  *
  * Returns -1 when the column is outside the window, or is too poorly covered
  * across the release for its tally to mean anything (see MIN_SITE_COVERAGE).
@@ -423,7 +548,7 @@ export function buildIndex(payload) {
  * point of separating it from a genuine count of nought.
  */
 export function siteBaseCount(index, column, base) {
-  if (column < 1 || column > index.windowLength) return -1;
+  if (!index.window.inWindow(column)) return -1;
   const slot = BASE_INDEX[base];
   if (slot === undefined) return -1;
   if (index.siteCoverage[column - 1] < MIN_SITE_COVERAGE * index.nLineages) return -1;
@@ -924,19 +1049,26 @@ export function findMatches(index, querySequence, { maxCandidates = 400 } = {}) 
    up with its closest reference, and every reference is padded to the window,
    so the reference's own gap pattern converts an offset into columns.
 
-   Bases that fall outside columns 1..479 are the case the checker used to say
+   Bases that fall outside the window are the case the checker used to say
    nothing about at all: someone who sequenced past the barcode region on either
    side was told the length of everything they pasted and left to assume all of
-   it had been compared, when only the part inside the window ever is. */
+   it had been compared, when only the part inside the window ever is.
+
+   Columns here are FRAME columns (1-479) at either window: placement needs the
+   frame, because the references' gap patterns and the reading frame are laid
+   out in it. "Inside", "before" and "after" are judged against the window, so
+   at window 2 a base placed at frame column 1 counts as before the barcode. */
 
 /**
  * Work out the alignment column of every base of the submitted sequence.
  *
  * `query` is the cleaned, ungapped sequence as pasted (forward orientation);
  * `best` is the winning candidate from findMatches. Returns the oriented
- * sequence that was actually compared, the 1-based column of each of its
- * positions (which may be below 1 or above the window length, meaning the base
- * lies outside the barcode region), and a tally of how much fell where.
+ * sequence that was actually compared, the 1-based frame column of each of its
+ * positions (which may be below the window's first column or above its last,
+ * meaning the base lies outside the barcode region), and a tally of how much
+ * fell where. firstColumn and lastColumn are frame columns inside the window;
+ * a page shows them through index.window.positionLabel().
  */
 export function placeInWindow(index, query, best) {
   const oriented = best.orientation === "reverse" ? reverseComplement(query) : query;
@@ -975,9 +1107,10 @@ export function placeInWindow(index, query, best) {
     }
     columns[i] = column;
 
-    if (column < 1) {
+    // Before, inside or after the WINDOW (at window 1, frame columns 1-479).
+    if (column < index.window.first) {
       before++;
-    } else if (column > index.windowLength) {
+    } else if (column > index.window.last) {
       after++;
     } else {
       inside++;
@@ -1012,22 +1145,27 @@ export function placeInWindow(index, query, best) {
  *                inside the window) where the stored sequence has a gap or N.
  *
  * Flanking sequence outside the window counts for nothing: it is not barcode.
+ * At window 2 that includes frame column 1, so a full Sanger read is not told
+ * it "reads beyond" every lineage that lacks column 1 (review of 2026-11-24,
+ * round 1, finding 6: the LK06 error).
  */
 function positionsAgainstStored(index, placement, entry) {
   const { oriented, columns } = placement;
   const stored = entry.seq;
+  const window = index.window;
   const isHeld = (code) => code !== undefined && code !== "-" && code !== "N";
 
+  // Positions held: stored frame columns inside the window that are not a gap or N.
   let held = 0;
-  for (let column = 0; column < Math.min(stored.length, index.windowLength); column++) {
-    if (isHeld(stored[column])) held++;
+  for (let offset = 0; offset < stored.length; offset++) {
+    if (window.inWindow(offset + 1) && isHeld(stored[offset])) held++;
   }
 
   let beyond = 0;
   const covered = new Set();
   for (let i = 0; i < oriented.length; i++) {
     const column = columns[i];
-    if (column < 1 || column > index.windowLength) continue;
+    if (!window.inWindow(column)) continue;
     const storedCode = stored[column - 1];
     if (isHeld(storedCode)) {
       if (IUPAC[oriented[i]]) covered.add(column);
@@ -1068,19 +1206,46 @@ function joinList(items) {
  * How much of the barcode region the submission covers, and how much of it sits
  * outside.
  */
-function coverageCheck(index, placement) {
+/* Exported for tests/test_barcode_window.mjs only (the inside = 0 guard cannot
+   be reached through checkSequence with real data); the page does not call it. */
+export function coverageCheck(index, placement) {
   const { inside, before, after, firstColumn, lastColumn } = placement;
   const outside = before + after;
+  // The window's width (479 or 478), and the first and last positions read,
+  // shown as barcode positions through the one conversion function.
   const window = index.windowLength;
+  const label = index.window.positionLabel;
 
+  /* With no base inside the window there are no first and last positions to
+     name: firstColumn and lastColumn are then 0, and labeling them would print
+     "before position 1" twice (code review B of 2026-11-25, NIT 4). */
   const span =
     inside === window
       ? `the whole ${window} bp barcode region`
-      : `${inside} bp of the ${window} bp barcode region (positions ` +
-        `${firstColumn}–${lastColumn})`;
+      : inside === 0
+        ? `none of the ${window} bp barcode region`
+        : `${inside} bp of the ${window} bp barcode region (positions ` +
+          `${label(firstColumn)}–${label(lastColumn)})`;
 
   if (outside === 0) {
     return { state: "pass", label: "Coverage", text: `Covers ${span}.` };
+  }
+
+  /* At window 2, a read whose only extra is frame column 1 (the base before
+     the 478 bp barcode, the last base of the forward primer) is an ordinary
+     full read, and curation accepts it as it is. It passes, with a plain note
+     and no advice to trim (Vincenzo's ruling of 2026-11-25 on code review A,
+     SHOULD 3). At window 1 there is no column before the window inside the
+     frame, so `before` there is always real flanking sequence and this branch
+     is never taken. */
+  const columnsBeforeWindow = index.window.first - 1;
+  if (after === 0 && columnsBeforeWindow > 0 && before === columnsBeforeWindow &&
+      placement.columns.every((column) => column >= 1)) {
+    return {
+      state: "pass",
+      label: "Coverage",
+      text: `Covers ${span}. Your sequence includes 1 base just before the barcode; that base is not used.`
+    };
   }
 
   /* Sequenced past the region. The comparison is still sound -- only the
@@ -1093,21 +1258,51 @@ function coverageCheck(index, placement) {
     state: "warn",
     label: "Coverage",
     text:
-      `Covers ${span}, plus ${joinList(where)}. Those ${outside} bp lie outside the ` +
-      "barcode region: they were not compared, and they play no part in whether this " +
-      "is a new lineage. Trim to the barcode region before depositing."
+      `Covers ${span}, plus ${joinList(where)}. ` +
+      /* Singular for one base, plural otherwise (Vincenzo's ruling of
+         2026-11-25: the old text said "Those 1 bp lie ... they were"). */
+      (outside === 1
+        ? "That 1 bp lies outside the barcode region: it was not compared, and it plays "
+        : `Those ${outside} bp lie outside the barcode region: they were not compared, ` +
+          "and they play ") +
+      "no part in whether this is a new lineage. Trim to the barcode region before depositing."
   };
+}
+
+/**
+ * The words that say which numbering a Frame or Sites position is in.
+ *
+ * Those two lines name positions along the sequence as pasted (so the
+ * submitter can find them on the trace), while the Coverage line names barcode
+ * positions. At window 2 the two numberings differ for every read (a full
+ * 479-base read's base 241 is barcode position 240), so the Frame and Sites
+ * positions are labeled as the submitter's own (code review A of 2026-11-25,
+ * SHOULD 4). At window 1 no label is added: the window-1 answers are held to
+ * the 84eca7e baseline (tests/fixtures/window1_baseline.json), and adding the
+ * words there would change every Frame and Sites line on the live site. Set
+ * LABEL_SEQUENCE_POSITIONS_AT_WINDOW_1 to true to label them at window 1 too
+ * (and regenerate that baseline, saying why).
+ */
+const LABEL_SEQUENCE_POSITIONS_AT_WINDOW_1 = false;
+function sequencePositionWords(index) {
+  const label = index.window.first !== 1 || LABEL_SEQUENCE_POSITIONS_AT_WINDOW_1;
+  return label ? " of your sequence" : "";
 }
 
 /**
  * Read the submission in frame and report stop codons.
  *
- * Only codons that lie wholly inside the window and are wholly concrete are
- * read: an ambiguity code could stand for a stop or for something else, and
+ * Only codons whose three columns all lie inside the window, and that are
+ * wholly concrete, are read. A codon in sequence pasted from outside the
+ * barcode region (vector, primer or flanking gene sequence) is not read, and
+ * at window 2 neither is the codon of frame columns 1-3, because column 1 is
+ * outside the window (code review B of 2026-11-25, SHOULD 1; review A, NIT 6).
+ * An ambiguity code could stand for a stop or for something else, and
  * guessing either way would be inventing a finding.
  */
-function frameCheck(placement, position) {
+function frameCheck(index, placement, position) {
   const { oriented, columns } = placement;
+  const inWindow = index.window.inWindow;
 
   // Column -> index in the oriented sequence, so a codon can be assembled from
   // its three columns rather than from three adjacent bases (which is only the
@@ -1119,6 +1314,8 @@ function frameCheck(placement, position) {
   const stops = [];
   for (const [column, index] of byColumn) {
     if ((column - 1) % 3 !== 0) continue; // not a first codon position
+    // The whole codon must be inside the window: flank codons are not read.
+    if (!inWindow(column) || !inWindow(column + 2)) continue;
     const second = byColumn.get(column + 1);
     const third = byColumn.get(column + 2);
     if (second === undefined || third === undefined) continue;
@@ -1143,9 +1340,10 @@ function frameCheck(placement, position) {
   }
 
   stops.sort((a, b) => a.from - b.from);
+  const where = sequencePositionWords(index);
   const listed = stops
     .slice(0, 4)
-    .map((s) => `${s.codon} at positions ${s.from}–${s.to}`);
+    .map((s) => `${s.codon} at positions ${s.from}–${s.to}${where}`);
   const rest = stops.length - listed.length;
 
   return {
@@ -1201,7 +1399,8 @@ function sitesCheck(index, placement, position) {
   }
 
   unseen.sort((a, b) => a.position - b.position);
-  const listed = unseen.slice(0, 6).map((u) => `${u.base} at position ${u.position}`);
+  const where = sequencePositionWords(index);
+  const listed = unseen.slice(0, 6).map((u) => `${u.base} at position ${u.position}${where}`);
   const rest = unseen.length - listed.length;
 
   return {
@@ -1244,8 +1443,14 @@ function padNumber(n) {
  * submission arrived. So the next proposal steps over the claims as well as over
  * the release, and the claims are reported rather than silently skipped -- being
  * told "TUMIG25 is spoken for, you would be TUMIG26" is the useful answer.
+ *
+ * `retired` is the list from retiredLineageNames(): names no longer in use,
+ * which are never given again (decision D13). The proposal steps over them
+ * too, and the ones built on this acronym are reported as `retired`. The key
+ * is present only when some retired name uses the acronym, so a page that
+ * passes no list (or an empty one) gets exactly the answer it always got.
  */
-function acronymUsage(index, acronym, claims) {
+function acronymUsage(index, acronym, claims, retired = []) {
   const pattern = new RegExp("^" + acronym + "(\\d+)$");
 
   const numbers = [];
@@ -1261,17 +1466,28 @@ function acronymUsage(index, acronym, claims) {
   }
   claimed.sort((a, b) => a.number - b.number);
 
+  // Retired names on this acronym, lowest number first.
+  const retiredHere = [];
+  for (const name of retired) {
+    const hit = pattern.exec(name);
+    if (hit) retiredHere.push({ name, number: Number(hit[1]) });
+  }
+  retiredHere.sort((a, b) => a.number - b.number || (a.name < b.name ? -1 : 1));
+
   const highestInRelease = numbers.length ? Math.max(...numbers) : 0;
   const highestClaimed = claimed.length ? claimed[claimed.length - 1].number : 0;
-  const next = Math.max(highestInRelease, highestClaimed) + 1;
+  const highestRetired = retiredHere.length ? retiredHere[retiredHere.length - 1].number : 0;
+  const next = Math.max(highestInRelease, highestClaimed, highestRetired) + 1;
 
-  return {
+  const usage = {
     acronym,
     taken: numbers.length,
     highest: numbers.length ? acronym + padNumber(highestInRelease) : null,
     claims: claimed.map((c) => ({ name: c.name, claimed: c.claimed })),
     proposal: acronym + padNumber(next)
   };
+  if (retiredHere.length) usage.retired = retiredHere.map((r) => r.name);
+  return usage;
 }
 
 /**
@@ -1291,8 +1507,12 @@ function acronymUsage(index, acronym, claims) {
  * checkHostName). It never changes what is proposed: an unrecognized name still
  * gets its acronym, because taxonomy moves and a dated checklist is not the
  * authority on what a submitter found.
+ *
+ * `retired` is optional too: the names from retiredLineageNames(), which are
+ * never given again (D13). Without it the answer is the one the page has
+ * always given.
  */
-export function suggestLineageName(index, hostName, reservations, taxonomy) {
+export function suggestLineageName(index, hostName, reservations, taxonomy, retired = []) {
   const claims = Array.isArray(reservations)
     ? reservations
     : (reservations && reservations.names) || [];
@@ -1308,12 +1528,12 @@ export function suggestLineageName(index, hostName, reservations, taxonomy) {
     return {
       ok: false,
       message:
-        "Give the host's scientific name — genus and species, as in " +
+        "Enter the host's scientific name (genus and species), for example " +
         "Turdus migratorius. The acronym is built from both."
     };
   }
 
-  const typed = acronymOptions(index, words[0], words[1], claims);
+  const typed = acronymOptions(index, words[0], words[1], claims, retired);
   // What the avian checklist makes of the name, when one was supplied.
   const verdict = checkHostName(taxonomy, words[0], words[1]);
 
@@ -1328,7 +1548,7 @@ export function suggestLineageName(index, hostName, reservations, taxonomy) {
   if (verdict.status === "synonym") {
     const currentWords = String(verdict.current).split(/[^A-Za-z]+/).filter((w) => w.length >= 3);
     if (currentWords.length >= 2) {
-      synonym = acronymOptions(index, currentWords[0], currentWords[1], claims);
+      synonym = acronymOptions(index, currentWords[0], currentWords[1], claims, retired);
     }
   }
 
@@ -1355,7 +1575,7 @@ export function suggestLineageName(index, hostName, reservations, taxonomy) {
  * release use a six-letter acronym and 1,343 a five-letter one. A duplicate is
  * dropped, which is what happens when the genus is only two letters long.
  */
-function acronymOptions(index, genusWord, epithetWord, claims) {
+function acronymOptions(index, genusWord, epithetWord, claims, retired = []) {
   const genus = genusWord.toUpperCase();
   const epithet = epithetWord.toUpperCase();
   const acronyms = [...new Set([
@@ -1363,7 +1583,7 @@ function acronymOptions(index, genusWord, epithetWord, claims) {
     genus.slice(0, 2) + epithet.slice(0, 3)
   ])];
 
-  const options = acronyms.map((acronym) => acronymUsage(index, acronym, claims));
+  const options = acronyms.map((acronym) => acronymUsage(index, acronym, claims, retired));
   // An acronym already in use for this host is the one to follow; show it first.
   options.sort((a, b) => b.taken - a.taken);
 
@@ -1394,8 +1614,14 @@ function acronymOptions(index, genusWord, epithetWord, claims) {
  * rest) is dropped before the lookup, and the comparison ignores case, because
  * that is how people type lineage names. `prefixDropped` says when that
  * happened so the page can show which name was actually looked up.
+ *
+ * `retired` (optional) is the list from retiredLineageNames(). With it, a typed
+ * name that is no longer in use comes back with `retiredName: true`, and the
+ * same-acronym summary lists the retired names on that acronym (`retired`).
+ * Without it, or when nothing applies, those keys are absent and the answer is
+ * the one the page has always given.
  */
-export function lookupLineageName(index, typedName, reservations) {
+export function lookupLineageName(index, typedName, reservations, retired = []) {
   const claims = Array.isArray(reservations)
     ? reservations
     : (reservations && reservations.names) || [];
@@ -1448,13 +1674,14 @@ export function lookupLineageName(index, typedName, reservations) {
   const conventional = /^([A-Z]{5,6})\d{2,}$/.exec(wanted);
   let sameAcronym = null;
   if (conventional) {
-    const usage = acronymUsage(index, conventional[1], claims);
+    const usage = acronymUsage(index, conventional[1], claims, retired);
     sameAcronym = {
       acronym: usage.acronym,
       taken: usage.taken,
       highest: usage.highest,
       claims: usage.claims
     };
+    if (usage.retired) sameAcronym.retired = usage.retired;
   }
 
   const result = {
@@ -1467,9 +1694,13 @@ export function lookupLineageName(index, typedName, reservations) {
     claim: claim ? { name: claim.name, claimed: claim.claimed } : null,
     sameAcronym
   };
+  // A name that was a MalAvi lineage and is no longer in use is never given
+  // again (D13); the page says so beside what the Lineage History tells.
+  if (!entry && retired.includes(wanted)) result.retiredName = true;
   if (!entry) return result;
 
-  const held = (entry.seq.match(/[ACGT]/g) || []).length;
+  // Definite bases inside the window only (at window 2, never frame column 1).
+  const held = index.window.determinedInWindow(entry.seq);
   return {
     ...result,
     genus: entry.genus || [],
@@ -1547,6 +1778,115 @@ export function checkHostName(checklist, rawGenus, rawEpithet) {
   return { status: "unknown", name: binomial };
 }
 
+/* ---- EARLIER NAMES OF A MATCHED LINEAGE --------------------------------------
+   From the next edition a merge retires names (FOUSEY01 into CINCOQ01, ...),
+   and someone pasting a read from a paper that used the old name should see
+   it. The payload carries, per sequence, a `formerly` list written by the
+   exporter from the Lineage History (plan T5; trim plan s.3c.3):
+     [{ name: "FOUSEY01", lineage: "CINCOQ01", event: "merged_into",
+        release: "<edition>" }, ...]
+   `lineage` is which of the sequence's current names the old name leads to;
+   `event` is "merged_into" or "renamed" (the Lineage History's own words);
+   `release` is the edition that made the change. A payload without the key
+   (every payload through 2026-09-15) gives no statements. */
+const FORMERLY_VERBS = { merged_into: "merged", renamed: "renamed" };
+
+/** "CINCOQ01 also published as FOUSEY01 (merged in the <edition> edition)",
+    once per earlier name, for the matched entries `ties`. */
+export function formerlyStatements(ties) {
+  const statements = [];
+  const seen = new Set();
+  for (const tie of ties || []) {
+    const entry = tie.entry || tie;
+    for (const earlier of entry.formerly || []) {
+      if (!earlier || !earlier.name) continue;
+      // Only the two events that carry a name forward; anything else is not
+      // an earlier name of a current lineage.
+      const verb = FORMERLY_VERBS[earlier.event];
+      if (!verb) continue;
+      const current = earlier.lineage || entry.names[0];
+      const key = `${earlier.name}>${current}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const when = earlier.release ? ` in the ${earlier.release} edition` : "";
+      statements.push(`${current} also published as ${earlier.name} (${verb}${when})`);
+    }
+  }
+  return statements;
+}
+
+/* ---- NAMES THAT ARE NEVER GIVEN AGAIN (decision D13 of 2026-11-24) -----------
+   A name that has ever been a MalAvi lineage, merged or removed, stays
+   unavailable for good, and numbering for a host acronym continues after the
+   highest number ever used (gaps are expected and are not filled). The
+   screen's taken-name set is current lineages + every OLD_NAME and
+   LINEAGE_NAME in the Lineage History + names in the Removed Records table +
+   alternative names of MalAvi form + reserved names (plan s.14.1); the site's
+   name helper reads the same set from the published tables. The current
+   lineages are the index's own names and the reserved names come from
+   reserved_names.json, as before; this function supplies the rest, the names
+   that are no longer current. */
+
+/* A lineage name in the current convention: a five- or six-letter host acronym
+   and a number of two digits or more. The same test lookupLineageName uses. An
+   alternative name counts toward the taken set only in this form, so an
+   author's own label such as "hLOPSWI01" (seven letters) never takes
+   LOPSWI01 (plan s.15.9). */
+const CONVENTIONAL_NAME = /^([A-Z]{5,6})\d{2,}$/;
+
+/**
+ * The retired names: every name the published tables record that is not a
+ * current lineage of the loaded release, upper case, sorted.
+ *
+ * Each argument is a table's rows as objects keyed by column, or null when the
+ * table is not on the site (today: no Lineage History or Removed Records
+ * table is published, so the answer is empty and nothing changes):
+ *   history         the Lineage History: `old`, `new` and `lineage`
+ *   removedRecords  the Removed Records table: `lineage`, and `alt` for the
+ *                   alternative names of a removed lineage
+ *   altNames        the Lineage Names table: `alt` (conventional form only)
+ */
+export function retiredLineageNames(index, { history = null, removedRecords = null,
+  altNames = null } = {}) {
+  /* Each source is null (the release does not publish that table), its rows,
+     or an Error (the release publishes it but it did not load). A table that
+     did not load is NOT read as "no retired names": that would let a name that
+     is never given again be proposed again (decision D13; code review A of
+     2026-11-25, SHOULD 5). The caller is told, and proposes nothing. */
+  const sources = [["Lineage History", history], ["Removed Records", removedRecords],
+    ["Lineage Names", altNames]];
+  const failed = sources.filter(([, rows]) => rows instanceof Error).map(([title]) => title);
+  if (failed.length) {
+    throw new Error(`the ${joinList(failed)} table${failed.length === 1 ? "" : "s"} did not ` +
+      "load, so names no longer in use cannot be checked and no name is proposed. " +
+      "Reload the page to try again");
+  }
+  const current = new Set((index.allNames || []).map((name) => String(name).toUpperCase()));
+  const retired = new Set();
+  const consider = (value, conventionalOnly) => {
+    const written = String(value == null ? "" : value).trim();
+    const name = written.toUpperCase();
+    if (!name || current.has(name)) return;
+    /* The form test is made on the name AS WRITTEN: MalAvi writes its names in
+       capitals, and an author's label such as "lTUMIG40" (lower-case genus
+       letter in front) is not one, even though its capitalized spelling would
+       look like a six-letter acronym. */
+    if (conventionalOnly && !CONVENTIONAL_NAME.test(written)) return;
+    retired.add(name);
+  };
+  for (const row of history || []) {
+    consider(row.old, false);
+    consider(row.new, false);
+    consider(row.lineage, false);
+  }
+  for (const row of removedRecords || []) {
+    consider(row.lineage, false);
+    consider(row.alt, true);
+  }
+  for (const row of altNames || []) consider(row.alt, true);
+  return [...retired].sort();
+}
+
 /**
  * Check everything the user pasted, one FASTA record at a time.
  *
@@ -1570,7 +1910,11 @@ export function checkSequences(index, raw) {
  * checkSequences() instead.
  *
  * `verdict` is one of:
- *   "stop"    something is wrong with the input, or it is too short to judge
+ *   "stop"    something is wrong with the input, or it is too short to judge.
+ *             `tooShortForNewLineage` is true when the sequence differs from
+ *             every lineage but reads fewer barcode window positions than a new
+ *             lineage needs (see MIN_POSITIONS_NEW_LINEAGE); `positionsRead`
+ *             and `minimumPositions` then carry the two numbers
  *   "known"   an exact match to one or more named lineages. `completes` is true
  *             when the submission also reads barcode positions that MalAvi's
  *             stored sequence for the match lacks: still the existing name, and
@@ -1579,7 +1923,12 @@ export function checkSequences(index, raw) {
  *   "unknown" nothing close enough to say anything useful -- go to BLAST
  */
 export function checkSequence(index, raw) {
-  const sequence = cleanSequence(raw);
+  /* U (an RNA-style T) is read as T, as the matcher does (sequence-match.mjs).
+     cleanSequence() keeps a U and countContent() counts it as a definite base,
+     but the comparison, the window count, the frame and the site checks only
+     know A, C, G and T, so a U used to be counted in the Length line and then
+     ignored everywhere else (code review B of 2026-11-25, NIT 3). */
+  const sequence = cleanSequence(raw).replace(/U/g, "T");
   const content = countContent(sequence);
   const checks = [];
 
@@ -1627,13 +1976,26 @@ export function checkSequence(index, raw) {
   }
 
   const minLength = index.minLength;
-  if (content.unambiguous < minLength) {
+  /* The "Length" line states the curators' minimum for naming a new lineage
+     (MIN_POSITIONS_NEW_LINEAGE, 477 since 2026-11-06), not the release export's
+     older `min_length` (470). Until 2026-11-13 it compared with the export's
+     figure, so a 470-476 bp sequence showed "Length: pass" and then a "too
+     short to name" verdict. A sequence with fewer definite bases in total than
+     the minimum cannot have that many inside the barcode region, so this early
+     line can never pass a sequence that the exact window count further down
+     then refuses for length alone on fewer total bases. The minimum is about
+     naming a NEW lineage; a shorter sequence that matches a known lineage is
+     still reported as known. The minimum is the payload's (index.window.minimum,
+     477 in every payload since 2026-11-13; MIN_POSITIONS_NEW_LINEAGE when a
+     payload states none). */
+  const generalMinimum = index.window.minimum;
+  if (content.unambiguous < generalMinimum) {
     checks.push({
       state: "fail",
       label: "Length",
       text:
-        `${content.unambiguous} bp of unambiguous sequence — below the ${minLength} bp ` +
-        "minimum. Too short to show it is genuinely distinct."
+        `${content.unambiguous} bp of unambiguous sequence, below the ` +
+        `${generalMinimum} bp minimum for naming a new lineage.`
     });
   } else {
     checks.push({
@@ -1677,9 +2039,9 @@ export function checkSequence(index, raw) {
         title: "Too ambiguous to check here",
         message:
           "The ambiguous positions are spread so evenly that no stretch of this " +
-          "sequence is definite enough for the quick check to use. That says nothing " +
-          "about whether it is new — it may well be a named lineage. Re-check the " +
-          "trace if you can, run it through BLAST, and send it to us either way.",
+          "sequence is definite enough for the quick check to use. This does not show " +
+          "whether the sequence is new, and it may be a named lineage. Re-check the " +
+          "trace if you can, try the full BLAST search, and also send the sequence to the curators for review.",
         content,
         match: null,
         checks
@@ -1698,8 +2060,9 @@ export function checkSequence(index, raw) {
       verdict: "unknown",
       title: "No close match found",
       message:
-        "Nothing in the release lines up with this sequence closely enough to judge. " +
-        "Run it through BLAST for a full search, and send it to us either way.",
+        "No lineage in the database aligns with this sequence closely enough to allow for " +
+        "evaluation. Try the full BLAST search and also send the sequence to the curators " +
+        "for review.",
       content,
       match: null,
       checks
@@ -1805,7 +2168,7 @@ export function checkSequence(index, raw) {
        complete anything as they stand, and the page says so instead of inviting
        the sequence as a completion (review of 2026-10-02). */
     const addedQuality = reads
-      ? [frameCheck(placement, position), sitesCheck(index, placement, position)].filter(Boolean)
+      ? [frameCheck(index, placement, position), sitesCheck(index, placement, position)].filter(Boolean)
       : [];
     const addedFails = addedQuality.some((check) => check.state === "fail");
     /* A completion is a read that covers everything MalAvi holds AND more. One
@@ -1849,20 +2212,27 @@ export function checkSequence(index, raw) {
     if (closest) {
       checks.push({ state: "warn", label: "Closest", text: closestText });
     }
+    /* Earlier names of the matched lineage(s), when the payload carries them
+       (`formerly`, from the next edition). A payload without the key, like
+       today's, adds no line. */
+    const formerly = formerlyStatements(match.ties);
+    if (formerly.length) {
+      checks.push({ state: "pass", label: "Formerly", text: formerly.join("; ") + "." });
+    }
     for (const quality of addedQuality) checks.push(quality);
     if (completes) {
       checks.push({
         state: "pass",
         label: "Completes",
         text:
-          `Reads ${beyondText} of the barcode region than the stored sequence. ` +
-          "Send it to us: the stored sequence can be completed under the same name."
+          `This sequence covers ${beyondText} of the barcode region than the sequence stored for this lineage. ` +
+          "If you submit it, the stored sequence can be completed under the same name."
       });
     }
     checks.push({
       state: "pass",
       label: "Naming",
-      text: "No new name required — this sequence is already in the database."
+      text: "This sequence is already in the database and does not need a new name."
     });
 
     if (addedFails) {
@@ -1881,8 +2251,8 @@ export function checkSequence(index, raw) {
           `Identical to ${nameList} over ${overWhat}. The ${beyondText} your sequence ` +
           "reads beyond that do not read cleanly in frame (see Frame below), so they " +
           "cannot complete the stored sequence as they stand, and they are not evidence " +
-          "of a new lineage either. Check the read at those positions, and send it to us " +
-          "either way.",
+          "of a new lineage either. Check the read at those positions, and also send the sequence " +
+          "to the curators for review.",
         content,
         match,
         checks
@@ -1893,7 +2263,7 @@ export function checkSequence(index, raw) {
       return {
         verdict: "known",
         completes,
-        title: `Already in MalAvi — matches ${names.length} lineages`,
+        title: `Already in MalAvi: matches ${names.length} lineages`,
         message:
           `This sequence matches ${names.length} MalAvi lineages exactly over ` +
           `${best.compared} bp: ${nameList}. It is already in the database, so it does not ` +
@@ -1912,7 +2282,7 @@ export function checkSequence(index, raw) {
     return {
       verdict: "known",
       completes,
-      title: `Already in MalAvi — this is ${nameList}`,
+      title: `Already in MalAvi: this is ${nameList}`,
       message: completes
         ? `Identical to ${nameList}` +
           (best.entry.acc.length ? ` (GenBank ${best.entry.acc.join(", ")})` : "") +
@@ -1949,11 +2319,54 @@ export function checkSequence(index, raw) {
      reporting the database's own quirks back to someone who has simply
      re-sequenced a known lineage would be noise, not a finding. */
   const sequenceQuality = [
-    frameCheck(placement, position),
+    frameCheck(index, placement, position),
     sitesCheck(index, placement, position)
   ].filter(Boolean);
 
-  if (content.unambiguous < minLength) {
+  /* Is enough of the barcode window read to name a new lineage from? The
+     curators' rule (see MIN_POSITIONS_NEW_LINEAGE) counts positions INSIDE the
+     barcode window (479 wide at window 1, 478 at window 2) that carry a single
+     definite base. That is a stricter and more exact measure than the one this
+     branch used before, which compared the total count of definite bases
+     anywhere in the pasted sequence with the release's `min_length` (470): a
+     read with 466 window positions and a few flanking bases passed that test
+     and was presented as a nameable new lineage. The old test is kept in the
+     condition below only as a backstop, so that nothing that stopped before
+     can pass now.
+
+     The backstop compares the total with the minimum that APPLIES to this
+     read, not with the payload's general `min_length`: at window 2 a
+     Leucocytozoon read of exactly 476 window positions and nothing else is
+     what rule B admits, and a backstop of 477 total bases would refuse it. At
+     window 1 the minimum that applies is always the payload's `min_length`
+     (477), so the condition is the one it has always been. */
+  const readColumns = windowPositionsRead(index, placement);
+  const positionsRead = readColumns.size;
+  const minimumPositions = minPositionsForNewLineage(index, best.entry.genus || [], readColumns);
+  const backstopMinimum = minLength === undefined || minLength === null
+    ? minLength
+    : Math.min(minLength, minimumPositions);
+
+  if (positionsRead < minimumPositions || content.unambiguous < backstopMinimum) {
+    /* The early "Length" line counted every definite base pasted. When that
+       total meets the minimum but the barcode window holds fewer (bases
+       outside the window, or at window 2 frame column 1), the line said
+       "pass" above a "too short to name" answer (code review B of 2026-11-25,
+       SHOULD 2). It is replaced by a failing line with the window count, the
+       number the minimum is about. A Length line that already fails is left as
+       it is: it does not contradict the answer. */
+    if (positionsRead < minimumPositions) {
+      const lengthAt = checks.findIndex((c) => c.label === "Length");
+      if (lengthAt >= 0 && checks[lengthAt].state === "pass") {
+        checks[lengthAt] = {
+          state: "fail",
+          label: "Length",
+          text:
+            `${positionsRead} bp of unambiguous sequence in the barcode region, below the ` +
+            `${minimumPositions} bp minimum for naming a new lineage.`
+        };
+      }
+    }
     checks.push({
       state: "fail",
       label: "Identity",
@@ -1963,17 +2376,49 @@ export function checkSequence(index, raw) {
         "is too short to name a new lineage from."
     });
     for (const quality of sequenceQuality) checks.push(quality);
+    checks.push({
+      state: "fail",
+      label: "Naming",
+      text:
+        `No name can be given: ${positionsRead} of ${index.windowLength} barcode positions ` +
+        `are read, and a new lineage needs at least ${minimumPositions}.`
+    });
     return {
+      /* "stop", not "new": the page paints it as a refusal and, with no
+         `naming` flag, does not offer the naming box. The extra fields let the
+         page or a test tell this case from the other "stop" results without
+         reading the wording. */
       verdict: "stop",
+      tooShortForNewLineage: true,
+      positionsRead,
+      minimumPositions,
       title: "Too short to name",
       message:
-        `Only ${content.unambiguous} bp of unambiguous sequence. Its closest match is ` +
-        `${nameList} (${identity}% identical), but we would ask you to re-sequence before ` +
-        "naming this as new. Do still get in touch if that is not possible.",
+        `Only ${positionsRead} bp of unambiguous sequence in the barcode region. The closest ` +
+        `match is ${nameList} (${identity}% identical). The minimum sequence length for ` +
+        `naming a new lineage is ${minimumPositions} bp.`,
       content,
       match,
       checks
     };
+  }
+
+  /* The "Length" line near the top was written before the closest match was
+     known, against the general minimum. When rule B has lowered the minimum for
+     this read (window 2 only: a Leucocytozoon read lacking exactly the last two
+     positions) and the read meets it, that early line would say "below the 477
+     bp minimum" above a "new lineage" answer. It is replaced by the ordinary
+     pass line. This never happens at window 1, where the minimum that applies
+     is always the general one. */
+  if (minimumPositions < generalMinimum && content.unambiguous >= minimumPositions) {
+    const lengthAt = checks.findIndex((c) => c.label === "Length");
+    if (lengthAt >= 0) {
+      checks[lengthAt] = {
+        state: "pass",
+        label: "Length",
+        text: `${content.unambiguous} bp of unambiguous sequence.`
+      };
+    }
   }
 
   checks.push({
@@ -1995,7 +2440,7 @@ export function checkSequence(index, raw) {
     state: "warn",
     label: "Naming",
     text:
-      "Needs a name. Enter the host species below and we will show you which numbers " +
+      "A name is needed. Enter the host species below to see which numbers " +
       "its acronym has already used."
   });
 
@@ -2007,10 +2452,11 @@ export function checkSequence(index, raw) {
     naming: true,
     title: "Looks like a new lineage",
     message:
-      `Closest match is ${nameList} — ${best.differences} difference` +
+      `The closest match is ${nameList}, at ${best.differences} difference` +
       `${best.differences === 1 ? "" : "s"} over ${best.compared} bp (${identity}% identical). ` +
-      "One difference is enough to make it new, so this needs a name. " +
-      "A curator confirms every new lineage before it is added.",
+      "One difference from every lineage in the database is enough for a sequence to be " +
+      "called a new lineage. Therefore, your sequence needs a name so that it can be " +
+      "recorded as a new lineage.",
     content,
     match,
     checks

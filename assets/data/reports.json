@@ -1,27 +1,27 @@
 {
-  "release": "2026-09-15",
-  "generated": "2026-09-16T19:34:23Z",
+  "release": "2026-12-18",
+  "generated": "2026-12-17T21:05:14Z",
   "reports": [
     {
       "id": "synonymy",
       "title": "Synonymy report",
-      "description": "Lineage names that resolve to the same sequence.",
-      "file": "synonymy_2026-09-15.csv",
-      "rows": 410
+      "description": "Lineage names whose sequence is identical to a longer lineage's sequence wherever the shorter one has a base.",
+      "file": "synonymy_2026-12-18.csv",
+      "rows": 66
     },
     {
       "id": "ambiguous_pairs",
       "title": "Ambiguous pairs",
-      "description": "Lineage pairs separated by ambiguous positions alone.",
-      "file": "ambiguous_pairs_2026-09-15.csv",
-      "rows": 164
+      "description": "Pairs of lineages whose sequences differ only at ambiguous positions.",
+      "file": "ambiguous_pairs_2026-12-18.csv",
+      "rows": 15
     },
     {
       "id": "lineage_qc",
       "title": "Lineage QC",
-      "description": "Sequence checks across the whole release: length, frame, duplicates.",
-      "file": "lineage_qc_2026-09-15.csv",
-      "rows": 5551
+      "description": "The sequence checks (length, reading frame and duplicates) for every lineage in the release.",
+      "file": "lineage_qc_2026-12-18.csv",
+      "rows": 5197
     }
   ]
 }
