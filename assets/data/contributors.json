@@ -1,6 +1,6 @@
 {
-  "generated": "2026-12-18T16:50:23Z",
-  "n_contributors": 4,
+  "generated": "2026-12-18T20:38:27Z",
+  "n_contributors": 7,
   "contributors": [
     {
       "name": "Jeffrey Bell",
@@ -22,9 +22,25 @@
       "name": "Carolina Anjos",
       "institution": "Universidade de Sao Paulo",
       "lineages": 4,
-      "records": 0,
-      "submissions": 1,
+      "records": 1,
+      "submissions": 2,
       "since": "2026-10-13"
+    },
+    {
+      "name": "Lis Vieira",
+      "institution": "Universidade Federal de Minas Gerais",
+      "lineages": 2,
+      "records": 11,
+      "submissions": 1,
+      "since": "2026-09-02"
+    },
+    {
+      "name": "Javier Martínez",
+      "institution": "University of Alcalá",
+      "lineages": 2,
+      "records": 3,
+      "submissions": 1,
+      "since": "2026-10-27"
     },
     {
       "name": "Ravinder Sehgal",
@@ -33,6 +49,14 @@
       "records": 2,
       "submissions": 1,
       "since": "2026-11-25"
+    },
+    {
+      "name": "Mohammad Aljehni",
+      "institution": "Latakia University",
+      "lineages": 0,
+      "records": 1,
+      "submissions": 1,
+      "since": "2026-11-06"
     }
   ]
 }
